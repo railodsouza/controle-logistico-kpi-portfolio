@@ -1,7 +1,8 @@
 -- =====================================================================
 -- SISTEMA DE CONTROLE LOGISTICO & PRECIFICACAO (SCL)
 -- Camada de Dados: massa de dados ficticia para validacao (seed)
--- Todos os CPFs/CNPJs/placas abaixo sao FICTICIOS, apenas formatados.
+-- Todos os CPFs/CNPJs/placas abaixo sao FICTICIOS, com digitos
+-- verificadores validos para passar nos CHECKs do schema.
 -- Cenarios cobertos:
 --   001 entregue no prazo e completa        -> OTD 1, OTIF 1
 --   002 entregue atrasada e completa        -> OTD 0, OTIF 0
@@ -20,18 +21,18 @@ VALUES
     ('DEF2E34',  'VUC',              3500.00,  18.00, 6.50),
     ('GHI-3456', 'Carreta 4 Eixos', 35000.00, 110.00, 2.10);
 
--- 2. Motoristas (CPFs ficticios, apenas formatados)
+-- 2. Motoristas (CPFs ficticios, digitos verificadores validos)
 INSERT INTO logistica.motorista (nome, cpf, cnh, categoria_cnh) VALUES
-    ('Carlos Silva',   '111.222.333-44', '12345678900', 'E'),
-    ('Roberto Santos', '222.333.444-55', '23456789001', 'D'),
-    ('Marcos Oliveira','333.444.555-66', '34567890012', 'C'),
-    ('João Pereira',   '444.555.666-77', '45678900123', 'E');
+    ('Carlos Silva',   '111.222.333-96', '12345678900', 'E'),
+    ('Roberto Santos', '222.333.444-05', '23456789001', 'D'),
+    ('Marcos Oliveira','333.444.555-08', '34567890012', 'C'),
+    ('João Pereira',   '444.555.666-19', '45678900123', 'E');
 
--- 3. Clientes / CDs (CNPJs ficticios, apenas formatados)
+-- 3. Clientes / CDs (CNPJs ficticios, digitos verificadores validos)
 INSERT INTO logistica.cliente (razao_social, cnpj, cidade, estado) VALUES
-    ('Comércio de Alimentos Brasil S.A.', '11.222.333/0001-44', 'Goiânia',    'GO'),
-    ('Distribuidora Centro-Oeste Ltda',   '22.333.444/0001-55', 'Brasília',   'DF'),
-    ('Supermercados Alvorada S.A.',       '33.444.555/0001-66', 'Uberlândia', 'MG');
+    ('Comércio de Alimentos Brasil S.A.', '11.222.333/0001-81', 'Goiânia',    'GO'),
+    ('Distribuidora Centro-Oeste Ltda',   '22.333.444/0001-81', 'Brasília',   'DF'),
+    ('Supermercados Alvorada S.A.',       '33.444.555/0001-81', 'Uberlândia', 'MG');
 
 -- 4. Viagens
 INSERT INTO logistica.viagem (

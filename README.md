@@ -98,8 +98,8 @@ O workflow de CI (`.github/workflows/ci.yml`, pronto para ativar assim que a per
 
 ## Limitações e LGPD
 
-- **Dados pessoais**: `motorista.cpf` e `motorista.cnh` são dados pessoais e `cliente.cnpj` identifica a empresa. O acesso deve ser restrito a quem opera a frota; as views analíticas não expõem CPF/CNPJ/CNH. Em produção, avalie mascaramento, criptografia em repouso, row-level security, registro de acesso e prazo de retenção. O seed usa apenas documentos fictícios formatados.
-- Os `CHECK`s de CPF/CNPJ/placa validam **formato** (regex), não dígito verificador.
+- **Dados pessoais**: `motorista.cpf` e `motorista.cnh` são dados pessoais e `cliente.cnpj` identifica a empresa. O acesso deve ser restrito a quem opera a frota; as views analíticas não expõem CPF/CNPJ/CNH. Em produção, avalie mascaramento, criptografia em repouso, row-level security, registro de acesso e prazo de retenção. O seed usa apenas documentos fictícios, com dígitos verificadores válidos para passar nos CHECKs.
+- Os `CHECK`s de CPF/CNPJ validam formato **e dígitos verificadores** (funções `logistica.valida_cpf`/`valida_cnpj`, módulo 11, rejeitando dígitos repetidos). Isso não comprova existência nem situação cadastral. Placa valida formato.
 - Quantidades pedida/entregue são opcionais para não travar legado; sem elas, o OTIF depende só da flag de avaria/falta. Se há `qtd_pedida` e falta `qtd_entregue`, o OTIF é 0 (in-full não confirmado).
 - `custo_frota` guarda um lançamento consolidado por viagem (`UNIQUE(id_viagem)`); rateios por trecho ou por nota exigiriam outra tabela.
 - Na precificação, ad valorem, GRIS e imposto são alíquotas parametrizadas e simplificadas: não substituem tabela comercial, apólice nem cálculo tributário do regime real.
