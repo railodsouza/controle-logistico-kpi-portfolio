@@ -7,7 +7,7 @@
 Portfólio de **controladoria logística, governança de SLA e precificação de frete** para **todos os tipos e segmentos do transporte rodoviário**: modelo relacional auditável em PostgreSQL com dimensão de segmento parametrizável, automação de torre de controle em Apps Script, motor de precificação em Python orientado à margem e dashboard estático com simulador. Substitui planilhas operacionais descentralizadas por regras explícitas e testadas.
 
 **Demonstração (dashboard + simulador):** https://railodsouza.github.io/controle-logistico-kpi-portfolio/
-(Página estática em `docs/index.html`, pronta para GitHub Pages; se o link ainda não responder, ative em Settings > Pages > Deploy from a branch > `main` / `/docs`. Também funciona aberta como arquivo local.)
+(Página estática em `docs/index.html`, publicada via GitHub Pages; também funciona aberta como arquivo local.)
 
 ## Segmentos cobertos
 
@@ -196,7 +196,7 @@ python3 -m unittest discover -s tests -v      # 53 testes do motor
 
 ### Dashboard
 
-Abra `docs/index.html` no navegador ou ative o GitHub Pages (Settings > Pages > Deploy from a branch > `main` / `/docs`) para publicar em https://railodsouza.github.io/controle-logistico-kpi-portfolio/.
+A demonstração está publicada em https://railodsouza.github.io/controle-logistico-kpi-portfolio/ (GitHub Pages, a partir de `docs/index.html`); também funciona abrindo `docs/index.html` no navegador.
 
 ### Apps Script
 
