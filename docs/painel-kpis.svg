@@ -1,38 +1,94 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Segoe UI, Arial, sans-serif">
 <rect width="1280" height="720" fill="#0d1b2a"/><rect width="1280" height="8" fill="#2dd4bf"/>
-<text x="48" y="72" font-size="40" font-weight="bold" fill="#f0f6fa">Controle Logístico - KPIs da torre</text>
-<text x="48" y="112" font-size="22" fill="#94b2c7">Saída real das views SQL sobre o seed de exemplo (nov/2026, 4 viagens entregues)</text>
-<rect x="48" y="140" width="281" height="150" rx="16" fill="#162a3f"/><rect x="48" y="140" width="281" height="6" fill="#2dd4bf"/>
-<text x="68" y="188" font-size="19" font-weight="bold" fill="#94b2c7">OTIF</text>
-<text x="68" y="238" font-size="38" font-weight="bold" fill="#f0f6fa">50%</text>
-<text x="68" y="270" font-size="17" fill="#94b2c7">no prazo e completo</text>
-<rect x="349" y="140" width="281" height="150" rx="16" fill="#162a3f"/><rect x="349" y="140" width="281" height="6" fill="#f5a623"/>
-<text x="369" y="188" font-size="19" font-weight="bold" fill="#94b2c7">OTD</text>
-<text x="369" y="238" font-size="38" font-weight="bold" fill="#f0f6fa">75%</text>
-<text x="369" y="270" font-size="17" fill="#94b2c7">entregas no prazo</text>
-<rect x="650" y="140" width="281" height="150" rx="16" fill="#162a3f"/><rect x="650" y="140" width="281" height="6" fill="#2dd4bf"/>
-<text x="670" y="188" font-size="19" font-weight="bold" fill="#94b2c7">LOAD FACTOR</text>
-<text x="670" y="238" font-size="38" font-weight="bold" fill="#f0f6fa">93,53%</text>
-<text x="670" y="270" font-size="17" fill="#94b2c7">média das entregues</text>
-<rect x="951" y="140" width="281" height="150" rx="16" fill="#162a3f"/><rect x="951" y="140" width="281" height="6" fill="#f5a623"/>
-<text x="971" y="188" font-size="19" font-weight="bold" fill="#94b2c7">CUSTO/KM</text>
-<text x="971" y="238" font-size="38" font-weight="bold" fill="#f0f6fa">R$ 8,38</text>
-<text x="971" y="270" font-size="17" fill="#94b2c7">média das entregues</text>
-<text x="48" y="352" font-size="24" font-weight="bold" fill="#f0f6fa">Load factor por viagem entregue (%)</text>
-<text x="48" y="400" font-size="20" fill="#f0f6fa">VIG-2026-001</text>
-<rect x="300" y="382" width="760" height="22" rx="8" fill="#162a3f"/>
-<rect x="300" y="382" width="679" height="22" rx="8" fill="#2dd4bf"/>
-<text x="1078" y="400" font-size="20" font-weight="bold" fill="#f5a623">89,47%</text>
-<text x="48" y="452" font-size="20" fill="#f0f6fa">VIG-2026-002</text>
-<rect x="300" y="434" width="760" height="22" rx="8" fill="#162a3f"/>
-<rect x="300" y="434" width="665" height="22" rx="8" fill="#2dd4bf"/>
-<text x="1078" y="452" font-size="20" font-weight="bold" fill="#f5a623">87,50%</text>
-<text x="48" y="504" font-size="20" fill="#f0f6fa">VIG-2026-003</text>
-<rect x="300" y="486" width="760" height="22" rx="8" fill="#162a3f"/>
-<rect x="300" y="486" width="760" height="22" rx="8" fill="#2dd4bf"/>
-<text x="1078" y="504" font-size="20" font-weight="bold" fill="#f5a623">100%</text>
-<text x="48" y="556" font-size="20" fill="#f0f6fa">VIG-2026-004</text>
-<rect x="300" y="538" width="760" height="22" rx="8" fill="#162a3f"/>
-<rect x="300" y="538" width="738" height="22" rx="8" fill="#2dd4bf"/>
-<text x="1078" y="556" font-size="20" font-weight="bold" fill="#f5a623">97,14%</text>
-<text x="48" y="692" font-size="17" fill="#94b2c7">Dados fictícios do seed - views vw_kpi_viagens e vw_kpi_resumo_periodo; viagem em trânsito fora dos KPIs</text></svg>
+<text x="48" y="64" font-size="38" font-weight="bold" fill="#f0f6fa">Controle Logístico - KPIs por segmento</text>
+<text x="48" y="100" font-size="20" fill="#94b2c7">Saída real das views SQL sobre o seed fictício: 90 dias simulados, 12 segmentos, 450 viagens entregues</text>
+<rect x="48" y="124" width="281" height="128" rx="16" fill="#162a3f"/><rect x="48" y="124" width="281" height="6" fill="#2dd4bf"/>
+<text x="68" y="166" font-size="18" font-weight="bold" fill="#94b2c7">OTIF</text>
+<text x="68" y="212" font-size="36" font-weight="bold" fill="#f0f6fa">84,9%</text>
+<text x="68" y="238" font-size="15" fill="#94b2c7">no prazo e completo</text>
+<rect x="349" y="124" width="281" height="128" rx="16" fill="#162a3f"/><rect x="349" y="124" width="281" height="6" fill="#f5a623"/>
+<text x="369" y="166" font-size="18" font-weight="bold" fill="#94b2c7">OTD</text>
+<text x="369" y="212" font-size="36" font-weight="bold" fill="#f0f6fa">88,0%</text>
+<text x="369" y="238" font-size="15" fill="#94b2c7">entregas no prazo</text>
+<rect x="650" y="124" width="281" height="128" rx="16" fill="#162a3f"/><rect x="650" y="124" width="281" height="6" fill="#2dd4bf"/>
+<text x="670" y="166" font-size="18" font-weight="bold" fill="#94b2c7">LOAD FACTOR</text>
+<text x="670" y="212" font-size="36" font-weight="bold" fill="#f0f6fa">73,7%</text>
+<text x="670" y="238" font-size="15" fill="#94b2c7">média das entregues</text>
+<rect x="951" y="124" width="281" height="128" rx="16" fill="#162a3f"/><rect x="951" y="124" width="281" height="6" fill="#f5a623"/>
+<text x="971" y="166" font-size="18" font-weight="bold" fill="#94b2c7">MARGEM MÉDIA</text>
+<text x="971" y="212" font-size="36" font-weight="bold" fill="#f0f6fa">14,4%</text>
+<text x="971" y="238" font-size="15" fill="#94b2c7">receita menos custo / receita</text>
+<text x="48" y="296" font-size="22" font-weight="bold" fill="#f0f6fa">OTIF por segmento (%) - traço branco = meta configurada</text>
+<text x="48" y="331" font-size="16" fill="#f0f6fa">Carga perigosa</text>
+<rect x="340" y="316" width="640" height="17" rx="7" fill="#162a3f"/>
+<rect x="340" y="316" width="591" height="17" rx="7" fill="#f5a623"/>
+<rect x="948" y="313" width="3" height="23" fill="#ffffff"/>
+<text x="1000" y="331" font-size="16" font-weight="bold" fill="#f5a623">92,3%</text>
+<text x="1080" y="331" font-size="14" fill="#94b2c7">meta 95%</text>
+<text x="48" y="361" font-size="16" fill="#f0f6fa">Granel líquido / combustíveis</text>
+<rect x="340" y="346" width="640" height="17" rx="7" fill="#162a3f"/>
+<rect x="340" y="346" width="575" height="17" rx="7" fill="#f5a623"/>
+<rect x="948" y="343" width="3" height="23" fill="#ffffff"/>
+<text x="1000" y="361" font-size="16" font-weight="bold" fill="#f5a623">89,8%</text>
+<text x="1080" y="361" font-size="14" fill="#94b2c7">meta 95%</text>
+<text x="48" y="391" font-size="16" fill="#f0f6fa">Granel sólido</text>
+<rect x="340" y="376" width="640" height="17" rx="7" fill="#162a3f"/>
+<rect x="340" y="376" width="574" height="17" rx="7" fill="#f5a623"/>
+<rect x="942" y="373" width="3" height="23" fill="#ffffff"/>
+<text x="1000" y="391" font-size="16" font-weight="bold" fill="#f5a623">89,7%</text>
+<text x="1080" y="391" font-size="14" fill="#94b2c7">meta 94%</text>
+<text x="48" y="421" font-size="16" fill="#f0f6fa">Frota própria</text>
+<rect x="340" y="406" width="640" height="17" rx="7" fill="#162a3f"/>
+<rect x="340" y="406" width="569" height="17" rx="7" fill="#f5a623"/>
+<rect x="935" y="403" width="3" height="23" fill="#ffffff"/>
+<text x="1000" y="421" font-size="16" font-weight="bold" fill="#f5a623">88,9%</text>
+<text x="1080" y="421" font-size="14" fill="#94b2c7">meta 93%</text>
+<text x="48" y="451" font-size="16" fill="#f0f6fa">TAC / agregado</text>
+<rect x="340" y="436" width="640" height="17" rx="7" fill="#162a3f"/>
+<rect x="340" y="436" width="560" height="17" rx="7" fill="#f5a623"/>
+<rect x="929" y="433" width="3" height="23" fill="#ffffff"/>
+<text x="1000" y="451" font-size="16" font-weight="bold" fill="#f5a623">87,5%</text>
+<text x="1080" y="451" font-size="14" fill="#94b2c7">meta 92%</text>
+<text x="48" y="481" font-size="16" fill="#f0f6fa">Carga geral</text>
+<rect x="340" y="466" width="640" height="17" rx="7" fill="#162a3f"/>
+<rect x="340" y="466" width="558" height="17" rx="7" fill="#f5a623"/>
+<rect x="929" y="463" width="3" height="23" fill="#ffffff"/>
+<text x="1000" y="481" font-size="16" font-weight="bold" fill="#f5a623">87,1%</text>
+<text x="1080" y="481" font-size="14" fill="#94b2c7">meta 92%</text>
+<text x="48" y="511" font-size="16" fill="#f0f6fa">Contêiner</text>
+<rect x="340" y="496" width="640" height="17" rx="7" fill="#162a3f"/>
+<rect x="340" y="496" width="553" height="17" rx="7" fill="#f5a623"/>
+<rect x="916" y="493" width="3" height="23" fill="#ffffff"/>
+<text x="1000" y="511" font-size="16" font-weight="bold" fill="#f5a623">86,4%</text>
+<text x="1080" y="511" font-size="14" fill="#94b2c7">meta 90%</text>
+<text x="48" y="541" font-size="16" fill="#f0f6fa">E-commerce / last mile</text>
+<rect x="340" y="526" width="640" height="17" rx="7" fill="#162a3f"/>
+<rect x="340" y="526" width="540" height="17" rx="7" fill="#f5a623"/>
+<rect x="942" y="523" width="3" height="23" fill="#ffffff"/>
+<text x="1000" y="541" font-size="16" font-weight="bold" fill="#f5a623">84,3%</text>
+<text x="1080" y="541" font-size="14" fill="#94b2c7">meta 94%</text>
+<text x="48" y="571" font-size="16" fill="#f0f6fa">Veículos / cegonha</text>
+<rect x="340" y="556" width="640" height="17" rx="7" fill="#162a3f"/>
+<rect x="340" y="556" width="539" height="17" rx="7" fill="#f5a623"/>
+<rect x="929" y="553" width="3" height="23" fill="#ffffff"/>
+<text x="1000" y="571" font-size="16" font-weight="bold" fill="#f5a623">84,2%</text>
+<text x="1080" y="571" font-size="14" fill="#94b2c7">meta 92%</text>
+<text x="48" y="601" font-size="16" fill="#f0f6fa">Carga refrigerada</text>
+<rect x="340" y="586" width="640" height="17" rx="7" fill="#162a3f"/>
+<rect x="340" y="586" width="533" height="17" rx="7" fill="#f5a623"/>
+<rect x="935" y="583" width="3" height="23" fill="#ffffff"/>
+<text x="1000" y="601" font-size="16" font-weight="bold" fill="#f5a623">83,3%</text>
+<text x="1080" y="601" font-size="14" fill="#94b2c7">meta 93%</text>
+<text x="48" y="631" font-size="16" fill="#f0f6fa">Carga fracionada</text>
+<rect x="340" y="616" width="640" height="17" rx="7" fill="#162a3f"/>
+<rect x="340" y="616" width="465" height="17" rx="7" fill="#f5a623"/>
+<rect x="916" y="613" width="3" height="23" fill="#ffffff"/>
+<text x="1000" y="631" font-size="16" font-weight="bold" fill="#f5a623">72,7%</text>
+<text x="1080" y="631" font-size="14" fill="#94b2c7">meta 90%</text>
+<text x="48" y="661" font-size="16" fill="#f0f6fa">Mudanças</text>
+<rect x="340" y="646" width="640" height="17" rx="7" fill="#162a3f"/>
+<rect x="340" y="646" width="452" height="17" rx="7" fill="#f5a623"/>
+<rect x="916" y="643" width="3" height="23" fill="#ffffff"/>
+<text x="1000" y="661" font-size="16" font-weight="bold" fill="#f5a623">70,6%</text>
+<text x="1080" y="661" font-size="14" fill="#94b2c7">meta 90%</text>
+<text x="48" y="700" font-size="15" fill="#94b2c7">Dados fictícios do seed (scripts/gerar_seed.py) - views vw_kpi_segmento e vw_kpi_resumo_periodo; dashboard completo em docs/index.html</text></svg>

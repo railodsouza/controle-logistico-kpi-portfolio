@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCL - Controle Logístico e Precificação por Segmento</title>
+<meta name="description" content="Dashboard estático de KPIs logísticos por segmento de transporte e simulador de precificação de frete com piso mínimo de referência configurável.">
+<style>
+  :root{
+    --bg:#0d1b2a; --card:#162a3f; --card2:#1b334d; --texto:#f0f6fa;
+    --muted:#94b2c7; --teal:#2dd4bf; --ambar:#f5a623; --vermelho:#f87171;
+    --borda:#24425f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);
+       color:var(--texto);line-height:1.5}
+  header{border-top:8px solid var(--teal);padding:32px 5vw 8px}
+  h1{margin:0 0 6px;font-size:clamp(26px,4vw,40px)}
+  h2{margin:0 0 14px;font-size:22px}
+  .sub{color:var(--muted);max-width:900px;margin:0}
+  main{padding:20px 5vw 48px;display:grid;gap:22px}
+  section{background:var(--card);border:1px solid var(--borda);
+          border-radius:16px;padding:22px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+         gap:14px}
+  .card{background:var(--card2);border-radius:14px;padding:16px;
+        border-top:5px solid var(--teal)}
+  .card.ambar{border-top-color:var(--ambar)}
+  .card .rotulo{color:var(--muted);font-weight:700;font-size:13px;
+                letter-spacing:.06em;text-transform:uppercase}
+  .card .valor{font-size:32px;font-weight:800;margin:4px 0}
+  .card .nota{color:var(--muted);font-size:13px}
+  .barra-linha{display:grid;grid-template-columns:210px 1fr 150px;gap:12px;
+               align-items:center;margin:8px 0;font-size:14px}
+  .trilho{position:relative;height:18px;background:#0a1521;border-radius:9px}
+  .preenchimento{position:absolute;inset:0 auto 0 0;border-radius:9px;
+                 background:var(--teal)}
+  .preenchimento.abaixo{background:var(--ambar)}
+  .meta{position:absolute;top:-3px;bottom:-3px;width:3px;background:#fff;
+        border-radius:2px}
+  .num{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse;font-size:14px;
+        font-variant-numeric:tabular-nums}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--borda);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted)}
+  .rolagem{overflow-x:auto}
+  .ok{color:var(--teal);font-weight:700}
+  .alerta{color:var(--ambar);font-weight:700}
+  .grade-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+              gap:14px}
+  label{display:grid;gap:5px;font-size:13px;color:var(--muted);font-weight:600}
+  input,select{background:#0a1521;color:var(--texto);border:1px solid var(--borda);
+               border-radius:9px;padding:10px;font-size:15px;width:100%}
+  .resultado{margin-top:18px}
+  .status{font-size:20px;font-weight:800}
+  .rodape{color:var(--muted);font-size:13px;padding:0 5vw 36px;max-width:1000px}
+  a{color:var(--teal)}
+  @media (max-width:720px){
+    .barra-linha{grid-template-columns:130px 1fr 105px;font-size:12px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Controle Logístico - KPIs por segmento</h1>
+  <p class="sub">Torre de controle para todos os tipos de transporte: carga
+  geral, fracionado, graneis, refrigerado, contêiner, carga perigosa,
+  cegonha, mudanças, e-commerce/last mile, frota própria e TAC/agregado.
+  Os números vêm das views SQL (<code>vw_kpi_segmento</code> e
+  <code>vw_kpi_resumo_periodo</code>) sobre o seed fictício do repositório:
+  90 dias de operação simulada (ago-out/2026) mais os cenários de validação.
+  Dados de exemplo, não de uma operação real.</p>
+</header>
+<main>
+  <div class="cards" id="cards"></div>
+
+  <section>
+    <h2>OTIF por segmento (barra) contra a meta configurada (traço branco)</h2>
+    <div id="grafico-otif"></div>
+  </section>
+
+  <section>
+    <h2>OTD por segmento contra a meta configurada</h2>
+    <div id="grafico-otd"></div>
+  </section>
+
+  <section>
+    <h2>Resumo mensal</h2>
+    <div class="rolagem"><table id="tabela-meses"></table></div>
+  </section>
+
+  <section>
+    <h2>KPIs completos por segmento</h2>
+    <div class="rolagem"><table id="tabela-segmentos"></table></div>
+    <p class="sub">Margem média realizada = (receita do frete - custo total)
+    / receita, nas viagens com receita e custo lançados. "Abaixo do piso"
+    conta viagens com receita menor que o piso mínimo de
+    <strong>referência configurável</strong> do segmento (coeficientes
+    ilustrativos, não é a tabela oficial da ANTT).</p>
+  </section>
+
+  <section>
+    <h2>Simulador de precificação por segmento</h2>
+    <p class="sub">Mesmas regras do motor Python
+    (<code>python/precificacao_frete.py</code>): quantidade taxável na
+    unidade do segmento, tarifa mínima do segmento, ad valorem, GRIS,
+    pedágio por eixo como repasse, margem sobre a receita líquida de
+    repasses e comparação com o piso mínimo de referência configurável.
+    Troque o segmento e ajuste os coeficientes à sua tabela.</p>
+    <form class="grade-form" id="simulador">
+      <label>Segmento
+        <select id="f-segmento"></select>
+      </label>
+      <label>Distância (km)
+        <input id="f-distancia" type="number" min="1" step="any" required>
+      </label>
+      <label>Peso real (kg)
+        <input id="f-peso" type="number" min="0" step="any" required>
+      </label>
+      <label>Cubagem (m³)
+        <input id="f-cubagem" type="number" min="0" step="any" required>
+      </label>
+      <label><span id="rotulo-quantidade">Quantidade (unidade do segmento)</span>
+        <input id="f-quantidade" type="number" min="0" step="any" required>
+      </label>
+      <label>Valor da mercadoria (R$)
+        <input id="f-valor" type="number" min="0" step="any" required>
+      </label>
+      <label><span id="rotulo-tarifa">Tarifa (R$/unidade-km)</span>
+        <input id="f-tarifa" type="number" min="0" step="any" required>
+      </label>
+      <label>Custo fixo da viagem (R$)
+        <input id="f-custo-fixo" type="number" min="0" step="any" required>
+      </label>
+      <label>Custo variável (R$/km)
+        <input id="f-custo-km" type="number" min="0" step="any" required>
+      </label>
+      <label>Eixos do veículo
+        <input id="f-eixos" type="number" min="2" max="12" step="1" required>
+      </label>
+      <label>Pedágio por eixo e praça (R$)
+        <input id="f-pedagio-eixo" type="number" min="0" step="any" required>
+      </label>
+      <label>Praças de pedágio
+        <input id="f-pracas" type="number" min="0" step="1" required>
+      </label>
+      <label>Imposto sobre receita líquida (%)
+        <input id="f-imposto" type="number" min="0" max="99" step="any" required>
+      </label>
+      <label>Coef. piso: deslocamento (R$/eixo-km)
+        <input id="f-piso-coef" type="number" min="0" step="any" required>
+      </label>
+      <label>Coef. piso: carga/descarga (R$)
+        <input id="f-piso-cc" type="number" min="0" step="any" required>
+      </label>
+    </form>
+    <div class="cards resultado" id="resultado"></div>
+    <p class="sub" id="detalhe-resultado"></p>
+  </section>
+</main>
+<p class="rodape">Página estática (HTML/CSS/JS puro, sem dependências),
+pronta para GitHub Pages. Dados embutidos em JSON gerado das views por
+<code>scripts/exportar_kpis_json.py</code> (também em
+<a href="dados.json">dados.json</a>). Código e regras:
+<a href="https://github.com/railodsouza/controle-logistico-kpi-portfolio">
+railodsouza/controle-logistico-kpi-portfolio</a>.</p>
+
+<script>
+"use strict";
+const DADOS = /*DADOS_INICIO*/{"resumo_periodo": [{"mes": "2026-08-01", "viagens_entregues": 153, "otif_percentual": 89.54, "otd_percentual": 90.85, "load_factor_medio_percentual": 72.74, "custo_por_km_medio": 6.0689, "viagens_com_custo": 153, "otif_tolerancia_percentual": 91.5, "otd_tolerancia_percentual": 92.81, "receita_frete_total": 538085.9, "custo_total": 461606.43, "margem_media_pct": 14.35, "segmentos_ativos": 12}, {"mes": "2026-09-01", "viagens_entregues": 152, "otif_percentual": 81.58, "otd_percentual": 86.84, "load_factor_medio_percentual": 74.16, "custo_por_km_medio": 6.6418, "viagens_com_custo": 152, "otif_tolerancia_percentual": 81.58, "otd_tolerancia_percentual": 86.84, "receita_frete_total": 495027.76, "custo_total": 420239.28, "margem_media_pct": 14.7, "segmentos_ativos": 12}, {"mes": "2026-10-01", "viagens_entregues": 141, "otif_percentual": 84.4, "otd_percentual": 86.52, "load_factor_medio_percentual": 73.58, "custo_por_km_medio": 6.5903, "viagens_com_custo": 141, "otif_tolerancia_percentual": 85.82, "otd_tolerancia_percentual": 87.94, "receita_frete_total": 454738.67, "custo_total": 390428.29, "margem_media_pct": 14.02, "segmentos_ativos": 12}, {"mes": "2026-11-01", "viagens_entregues": 4, "otif_percentual": 50.0, "otd_percentual": 75.0, "load_factor_medio_percentual": 93.53, "custo_por_km_medio": 8.3829, "viagens_com_custo": 4, "otif_tolerancia_percentual": 75.0, "otd_tolerancia_percentual": 100.0, "receita_frete_total": null, "custo_total": 25995.0, "margem_media_pct": null, "segmentos_ativos": 2}], "segmentos": [{"codigo_segmento": "carga_geral", "segmento": "Carga geral", "unidade_predominante": "kg", "meta_otif_pct": 92.0, "meta_otd_pct": 95.0, "margem_minima_pct": 15.0, "viagens": 71, "viagens_entregues": 70, "viagens_em_transito": 1, "otif_percentual": 87.14, "otd_percentual": 91.43, "otif_tolerancia_percentual": 88.57, "otd_tolerancia_percentual": 92.86, "otif_vs_meta_pp": -4.86, "otd_vs_meta_pp": -3.57, "load_factor_medio_percentual": 71.56, "custo_por_km_medio": 5.2207, "margem_media_pct": 14.69, "receita_frete_total": 293976.2, "custo_total": 273706.95, "distancia_total_km": 56361.82, "viagens_abaixo_piso_referencia": 12}, {"codigo_segmento": "fracionado", "segmento": "Carga fracionada", "unidade_predominante": "kg", "meta_otif_pct": 90.0, "meta_otd_pct": 94.0, "margem_minima_pct": 18.0, "viagens": 55, "viagens_entregues": 55, "viagens_em_transito": 0, "otif_percentual": 72.73, "otd_percentual": 76.36, "otif_tolerancia_percentual": 78.18, "otd_tolerancia_percentual": 81.82, "otif_vs_meta_pp": -17.27, "otd_vs_meta_pp": -17.64, "load_factor_medio_percentual": 75.27, "custo_por_km_medio": 6.1421, "margem_media_pct": 16.23, "receita_frete_total": 132153.84, "custo_total": 113645.01, "distancia_total_km": 20519.61, "viagens_abaixo_piso_referencia": 0}, {"codigo_segmento": "ecommerce_last_mile", "segmento": "E-commerce / last mile", "unidade_predominante": "unidades", "meta_otif_pct": 94.0, "meta_otd_pct": 96.0, "margem_minima_pct": 15.0, "viagens": 51, "viagens_entregues": 51, "viagens_em_transito": 0, "otif_percentual": 84.31, "otd_percentual": 88.24, "otif_tolerancia_percentual": 84.31, "otd_tolerancia_percentual": 88.24, "otif_vs_meta_pp": -9.69, "otd_vs_meta_pp": -7.76, "load_factor_medio_percentual": 79.13, "custo_por_km_medio": 11.5241, "margem_media_pct": 12.63, "receita_frete_total": 50738.61, "custo_total": 44203.71, "distancia_total_km": 5359.86, "viagens_abaixo_piso_referencia": 0}, {"codigo_segmento": "granel_liquido", "segmento": "Granel líquido / combustíveis", "unidade_predominante": "litros", "meta_otif_pct": 95.0, "meta_otd_pct": 97.0, "margem_minima_pct": 14.0, "viagens": 49, "viagens_entregues": 49, "viagens_em_transito": 0, "otif_percentual": 89.8, "otd_percentual": 89.8, "otif_tolerancia_percentual": 91.84, "otd_tolerancia_percentual": 91.84, "otif_vs_meta_pp": -5.2, "otd_vs_meta_pp": -7.2, "load_factor_medio_percentual": 77.28, "custo_por_km_medio": 6.7427, "margem_media_pct": 13.23, "receita_frete_total": 150424.95, "custo_total": 130855.17, "distancia_total_km": 22260.42, "viagens_abaixo_piso_referencia": 9}, {"codigo_segmento": "refrigerado", "segmento": "Carga refrigerada", "unidade_predominante": "kg", "meta_otif_pct": 93.0, "meta_otd_pct": 96.0, "margem_minima_pct": 18.0, "viagens": 48, "viagens_entregues": 48, "viagens_em_transito": 0, "otif_percentual": 83.33, "otd_percentual": 83.33, "otif_tolerancia_percentual": 83.33, "otd_tolerancia_percentual": 83.33, "otif_vs_meta_pp": -9.67, "otd_vs_meta_pp": -12.67, "load_factor_medio_percentual": 71.13, "custo_por_km_medio": 5.256, "margem_media_pct": 17.13, "receita_frete_total": 164538.4, "custo_total": 136247.65, "distancia_total_km": 28028.86, "viagens_abaixo_piso_referencia": 7}, {"codigo_segmento": "carga_perigosa", "segmento": "Carga perigosa", "unidade_predominante": "kg", "meta_otif_pct": 95.0, "meta_otd_pct": 97.0, "margem_minima_pct": 20.0, "viagens": 39, "viagens_entregues": 39, "viagens_em_transito": 0, "otif_percentual": 92.31, "otd_percentual": 94.87, "otif_tolerancia_percentual": 92.31, "otd_tolerancia_percentual": 94.87, "otif_vs_meta_pp": -2.69, "otd_vs_meta_pp": -2.13, "load_factor_medio_percentual": 73.65, "custo_por_km_medio": 5.1653, "margem_media_pct": 18.39, "receita_frete_total": 140935.09, "custo_total": 114978.63, "distancia_total_km": 23376.87, "viagens_abaixo_piso_referencia": 16}, {"codigo_segmento": "granel_solido", "segmento": "Granel sólido", "unidade_predominante": "kg", "meta_otif_pct": 94.0, "meta_otd_pct": 96.0, "margem_minima_pct": 12.0, "viagens": 30, "viagens_entregues": 29, "viagens_em_transito": 1, "otif_percentual": 89.66, "otd_percentual": 93.1, "otif_tolerancia_percentual": 89.66, "otd_tolerancia_percentual": 93.1, "otif_vs_meta_pp": -4.34, "otd_vs_meta_pp": -2.9, "load_factor_medio_percentual": 72.6, "custo_por_km_medio": 6.3343, "margem_media_pct": 10.5, "receita_frete_total": 131356.47, "custo_total": 117154.05, "distancia_total_km": 20036.4, "viagens_abaixo_piso_referencia": 7}, {"codigo_segmento": "frota_propria", "segmento": "Frota própria", "unidade_predominante": "kg", "meta_otif_pct": 93.0, "meta_otd_pct": 96.0, "margem_minima_pct": 10.0, "viagens": 27, "viagens_entregues": 27, "viagens_em_transito": 0, "otif_percentual": 88.89, "otd_percentual": 88.89, "otif_tolerancia_percentual": 88.89, "otd_tolerancia_percentual": 88.89, "otif_vs_meta_pp": -4.11, "otd_vs_meta_pp": -7.11, "load_factor_medio_percentual": 70.94, "custo_por_km_medio": 6.9374, "margem_media_pct": 8.1, "receita_frete_total": 74491.75, "custo_total": 68390.57, "distancia_total_km": 11723.15, "viagens_abaixo_piso_referencia": 2}, {"codigo_segmento": "tac_agregado", "segmento": "TAC / agregado", "unidade_predominante": "kg", "meta_otif_pct": 92.0, "meta_otd_pct": 95.0, "margem_minima_pct": 12.0, "viagens": 25, "viagens_entregues": 24, "viagens_em_transito": 1, "otif_percentual": 87.5, "otd_percentual": 95.83, "otif_tolerancia_percentual": 87.5, "otd_tolerancia_percentual": 95.83, "otif_vs_meta_pp": -4.5, "otd_vs_meta_pp": 0.83, "load_factor_medio_percentual": 69.06, "custo_por_km_medio": 4.3507, "margem_media_pct": 10.17, "receita_frete_total": 104026.28, "custo_total": 93247.98, "distancia_total_km": 22242.96, "viagens_abaixo_piso_referencia": 6}, {"codigo_segmento": "conteiner", "segmento": "Contêiner", "unidade_predominante": "unidades", "meta_otif_pct": 90.0, "meta_otd_pct": 93.0, "margem_minima_pct": 14.0, "viagens": 24, "viagens_entregues": 22, "viagens_em_transito": 2, "otif_percentual": 86.36, "otd_percentual": 90.91, "otif_tolerancia_percentual": 90.91, "otd_tolerancia_percentual": 95.45, "otif_vs_meta_pp": -3.64, "otd_vs_meta_pp": -2.09, "load_factor_medio_percentual": 72.63, "custo_por_km_medio": 6.1577, "margem_media_pct": 14.84, "receita_frete_total": 99683.46, "custo_total": 84578.2, "distancia_total_km": 15779.15, "viagens_abaixo_piso_referencia": 13}, {"codigo_segmento": "veiculos_cegonha", "segmento": "Veículos / cegonha", "unidade_predominante": "unidades", "meta_otif_pct": 92.0, "meta_otd_pct": 95.0, "margem_minima_pct": 16.0, "viagens": 19, "viagens_entregues": 19, "viagens_em_transito": 0, "otif_percentual": 84.21, "otd_percentual": 89.47, "otif_tolerancia_percentual": 84.21, "otd_tolerancia_percentual": 89.47, "otif_vs_meta_pp": -7.79, "otd_vs_meta_pp": -5.53, "load_factor_medio_percentual": 77.77, "custo_por_km_medio": 5.735, "margem_media_pct": 15.22, "receita_frete_total": 109156.06, "custo_total": 91969.61, "distancia_total_km": 17211.42, "viagens_abaixo_piso_referencia": 12}, {"codigo_segmento": "mudancas", "segmento": "Mudanças", "unidade_predominante": "m3", "meta_otif_pct": 90.0, "meta_otd_pct": 92.0, "margem_minima_pct": 22.0, "viagens": 17, "viagens_entregues": 17, "viagens_em_transito": 0, "otif_percentual": 70.59, "otd_percentual": 76.47, "otif_tolerancia_percentual": 70.59, "otd_tolerancia_percentual": 76.47, "otif_vs_meta_pp": -19.41, "otd_vs_meta_pp": -15.53, "load_factor_medio_percentual": 66.8, "custo_por_km_medio": 6.2284, "margem_media_pct": 19.5, "receita_frete_total": 36371.22, "custo_total": 29291.47, "distancia_total_km": 6722.66, "viagens_abaixo_piso_referencia": 0}], "segmento_mes": [{"codigo_segmento": "carga_geral", "segmento": "Carga geral", "mes": "2026-08-01", "viagens_entregues": 26, "otif_percentual": 96.15, "otd_percentual": 96.15, "load_factor_medio_percentual": 72.14, "custo_por_km_medio": 4.6291, "margem_media_pct": 15.31, "receita_frete_total": 112189.15}, {"codigo_segmento": "carga_perigosa", "segmento": "Carga perigosa", "mes": "2026-08-01", "viagens_entregues": 18, "otif_percentual": 88.89, "otd_percentual": 94.44, "load_factor_medio_percentual": 72.22, "custo_por_km_medio": 4.9412, "margem_media_pct": 18.68, "receita_frete_total": 64799.23}, {"codigo_segmento": "conteiner", "segmento": "Contêiner", "mes": "2026-08-01", "viagens_entregues": 12, "otif_percentual": 83.33, "otd_percentual": 83.33, "load_factor_medio_percentual": 75.87, "custo_por_km_medio": 5.806, "margem_media_pct": 15.33, "receita_frete_total": 56914.85}, {"codigo_segmento": "ecommerce_last_mile", "segmento": "E-commerce / last mile", "mes": "2026-08-01", "viagens_entregues": 17, "otif_percentual": 88.24, "otd_percentual": 88.24, "load_factor_medio_percentual": 79.17, "custo_por_km_medio": 10.9302, "margem_media_pct": 14.23, "receita_frete_total": 16804.9}, {"codigo_segmento": "fracionado", "segmento": "Carga fracionada", "mes": "2026-08-01", "viagens_entregues": 9, "otif_percentual": 88.89, "otd_percentual": 88.89, "load_factor_medio_percentual": 73.18, "custo_por_km_medio": 4.9072, "margem_media_pct": 16.97, "receita_frete_total": 23588.79}, {"codigo_segmento": "frota_propria", "segmento": "Frota própria", "mes": "2026-08-01", "viagens_entregues": 11, "otif_percentual": 90.91, "otd_percentual": 90.91, "load_factor_medio_percentual": 64.07, "custo_por_km_medio": 6.0167, "margem_media_pct": 6.74, "receita_frete_total": 31047.48}, {"codigo_segmento": "granel_liquido", "segmento": "Granel líquido / combustíveis", "mes": "2026-08-01", "viagens_entregues": 17, "otif_percentual": 88.24, "otd_percentual": 88.24, "load_factor_medio_percentual": 79.58, "custo_por_km_medio": 7.1004, "margem_media_pct": 12.9, "receita_frete_total": 50959.41}, {"codigo_segmento": "granel_solido", "segmento": "Granel sólido", "mes": "2026-08-01", "viagens_entregues": 11, "otif_percentual": 81.82, "otd_percentual": 81.82, "load_factor_medio_percentual": 67.62, "custo_por_km_medio": 6.0885, "margem_media_pct": 10.53, "receita_frete_total": 55676.52}, {"codigo_segmento": "mudancas", "segmento": "Mudanças", "mes": "2026-08-01", "viagens_entregues": 4, "otif_percentual": 100.0, "otd_percentual": 100.0, "load_factor_medio_percentual": 68.61, "custo_por_km_medio": 5.574, "margem_media_pct": 19.83, "receita_frete_total": 7651.26}, {"codigo_segmento": "refrigerado", "segmento": "Carga refrigerada", "mes": "2026-08-01", "viagens_entregues": 11, "otif_percentual": 81.82, "otd_percentual": 81.82, "load_factor_medio_percentual": 65.98, "custo_por_km_medio": 4.8782, "margem_media_pct": 16.93, "receita_frete_total": 37624.9}, {"codigo_segmento": "tac_agregado", "segmento": "TAC / agregado", "mes": "2026-08-01", "viagens_entregues": 9, "otif_percentual": 88.89, "otd_percentual": 100.0, "load_factor_medio_percentual": 67.7, "custo_por_km_medio": 4.5639, "margem_media_pct": 10.77, "receita_frete_total": 40763.6}, {"codigo_segmento": "veiculos_cegonha", "segmento": "Veículos / cegonha", "mes": "2026-08-01", "viagens_entregues": 8, "otif_percentual": 100.0, "otd_percentual": 100.0, "load_factor_medio_percentual": 78.54, "custo_por_km_medio": 6.0864, "margem_media_pct": 13.79, "receita_frete_total": 40065.81}, {"codigo_segmento": "carga_geral", "segmento": "Carga geral", "mes": "2026-09-01", "viagens_entregues": 21, "otif_percentual": 85.71, "otd_percentual": 90.48, "load_factor_medio_percentual": 67.89, "custo_por_km_medio": 5.3799, "margem_media_pct": 13.53, "receita_frete_total": 98012.13}, {"codigo_segmento": "carga_perigosa", "segmento": "Carga perigosa", "mes": "2026-09-01", "viagens_entregues": 14, "otif_percentual": 100.0, "otd_percentual": 100.0, "load_factor_medio_percentual": 76.94, "custo_por_km_medio": 5.6454, "margem_media_pct": 18.28, "receita_frete_total": 49515.84}, {"codigo_segmento": "conteiner", "segmento": "Contêiner", "mes": "2026-09-01", "viagens_entregues": 8, "otif_percentual": 87.5, "otd_percentual": 100.0, "load_factor_medio_percentual": 73.04, "custo_por_km_medio": 6.6658, "margem_media_pct": 14.1, "receita_frete_total": 33537.21}, {"codigo_segmento": "ecommerce_last_mile", "segmento": "E-commerce / last mile", "mes": "2026-09-01", "viagens_entregues": 19, "otif_percentual": 78.95, "otd_percentual": 89.47, "load_factor_medio_percentual": 79.74, "custo_por_km_medio": 13.7477, "margem_media_pct": 12.07, "receita_frete_total": 18789.74}, {"codigo_segmento": "fracionado", "segmento": "Carga fracionada", "mes": "2026-09-01", "viagens_entregues": 22, "otif_percentual": 63.64, "otd_percentual": 72.73, "load_factor_medio_percentual": 77.01, "custo_por_km_medio": 6.2128, "margem_media_pct": 15.96, "receita_frete_total": 58031.75}, {"codigo_segmento": "frota_propria", "segmento": "Frota própria", "mes": "2026-09-01", "viagens_entregues": 6, "otif_percentual": 83.33, "otd_percentual": 83.33, "load_factor_medio_percentual": 73.63, "custo_por_km_medio": 5.4417, "margem_media_pct": 8.71, "receita_frete_total": 18686.71}, {"codigo_segmento": "granel_liquido", "segmento": "Granel líquido / combustíveis", "mes": "2026-09-01", "viagens_entregues": 16, "otif_percentual": 93.75, "otd_percentual": 93.75, "load_factor_medio_percentual": 75.14, "custo_por_km_medio": 6.2592, "margem_media_pct": 13.81, "receita_frete_total": 45810.78}, {"codigo_segmento": "granel_solido", "segmento": "Granel sólido", "mes": "2026-09-01", "viagens_entregues": 5, "otif_percentual": 80.0, "otd_percentual": 100.0, "load_factor_medio_percentual": 79.79, "custo_por_km_medio": 5.7714, "margem_media_pct": 10.58, "receita_frete_total": 20070.87}, {"codigo_segmento": "mudancas", "segmento": "Mudanças", "mes": "2026-09-01", "viagens_entregues": 6, "otif_percentual": 50.0, "otd_percentual": 50.0, "load_factor_medio_percentual": 61.13, "custo_por_km_medio": 5.0307, "margem_media_pct": 19.18, "receita_frete_total": 12766.98}, {"codigo_segmento": "refrigerado", "segmento": "Carga refrigerada", "mes": "2026-09-01", "viagens_entregues": 22, "otif_percentual": 86.36, "otd_percentual": 86.36, "load_factor_medio_percentual": 73.02, "custo_por_km_medio": 5.3891, "margem_media_pct": 18.01, "receita_frete_total": 78245.61}, {"codigo_segmento": "tac_agregado", "segmento": "TAC / agregado", "mes": "2026-09-01", "viagens_entregues": 7, "otif_percentual": 71.43, "otd_percentual": 85.71, "load_factor_medio_percentual": 70.33, "custo_por_km_medio": 3.4211, "margem_media_pct": 8.53, "receita_frete_total": 21982.8}, {"codigo_segmento": "veiculos_cegonha", "segmento": "Veículos / cegonha", "mes": "2026-09-01", "viagens_entregues": 6, "otif_percentual": 83.33, "otd_percentual": 83.33, "load_factor_medio_percentual": 78.01, "custo_por_km_medio": 5.3308, "margem_media_pct": 17.26, "receita_frete_total": 39577.34}, {"codigo_segmento": "carga_geral", "segmento": "Carga geral", "mes": "2026-10-01", "viagens_entregues": 21, "otif_percentual": 80.95, "otd_percentual": 85.71, "load_factor_medio_percentual": 72.45, "custo_por_km_medio": 5.296, "margem_media_pct": 15.08, "receita_frete_total": 83774.92}, {"codigo_segmento": "carga_perigosa", "segmento": "Carga perigosa", "mes": "2026-10-01", "viagens_entregues": 7, "otif_percentual": 85.71, "otd_percentual": 85.71, "load_factor_medio_percentual": 70.79, "custo_por_km_medio": 4.7814, "margem_media_pct": 17.88, "receita_frete_total": 26620.02}, {"codigo_segmento": "conteiner", "segmento": "Contêiner", "mes": "2026-10-01", "viagens_entregues": 2, "otif_percentual": 100.0, "otd_percentual": 100.0, "load_factor_medio_percentual": 59.93, "custo_por_km_medio": 6.2358, "margem_media_pct": 14.86, "receita_frete_total": 9231.4}, {"codigo_segmento": "ecommerce_last_mile", "segmento": "E-commerce / last mile", "mes": "2026-10-01", "viagens_entregues": 15, "otif_percentual": 86.67, "otd_percentual": 86.67, "load_factor_medio_percentual": 78.3, "custo_por_km_medio": 9.3806, "margem_media_pct": 11.52, "receita_frete_total": 15143.97}, {"codigo_segmento": "fracionado", "segmento": "Carga fracionada", "mes": "2026-10-01", "viagens_entregues": 22, "otif_percentual": 77.27, "otd_percentual": 77.27, "load_factor_medio_percentual": 72.69, "custo_por_km_medio": 6.5609, "margem_media_pct": 16.19, "receita_frete_total": 50533.3}, {"codigo_segmento": "frota_propria", "segmento": "Frota própria", "mes": "2026-10-01", "viagens_entregues": 10, "otif_percentual": 90.0, "otd_percentual": 90.0, "load_factor_medio_percentual": 76.9, "custo_por_km_medio": 8.8476, "margem_media_pct": 9.22, "receita_frete_total": 24757.56}, {"codigo_segmento": "granel_liquido", "segmento": "Granel líquido / combustíveis", "mes": "2026-10-01", "viagens_entregues": 16, "otif_percentual": 87.5, "otd_percentual": 87.5, "load_factor_medio_percentual": 76.96, "custo_por_km_medio": 6.8461, "margem_media_pct": 13.0, "receita_frete_total": 53654.76}, {"codigo_segmento": "granel_solido", "segmento": "Granel sólido", "mes": "2026-10-01", "viagens_entregues": 13, "otif_percentual": 100.0, "otd_percentual": 100.0, "load_factor_medio_percentual": 72.79, "custo_por_km_medio": 6.7588, "margem_media_pct": 10.45, "receita_frete_total": 55609.08}, {"codigo_segmento": "mudancas", "segmento": "Mudanças", "mes": "2026-10-01", "viagens_entregues": 7, "otif_percentual": 71.43, "otd_percentual": 85.71, "load_factor_medio_percentual": 70.62, "custo_por_km_medio": 7.629, "margem_media_pct": 19.59, "receita_frete_total": 15952.98}, {"codigo_segmento": "refrigerado", "segmento": "Carga refrigerada", "mes": "2026-10-01", "viagens_entregues": 15, "otif_percentual": 80.0, "otd_percentual": 80.0, "load_factor_medio_percentual": 72.15, "custo_por_km_medio": 5.3376, "margem_media_pct": 15.99, "receita_frete_total": 48667.89}, {"codigo_segmento": "tac_agregado", "segmento": "TAC / agregado", "mes": "2026-10-01", "viagens_entregues": 8, "otif_percentual": 100.0, "otd_percentual": 100.0, "load_factor_medio_percentual": 69.95, "custo_por_km_medio": 4.9242, "margem_media_pct": 10.92, "receita_frete_total": 41279.88}, {"codigo_segmento": "veiculos_cegonha", "segmento": "Veículos / cegonha", "mes": "2026-10-01", "viagens_entregues": 5, "otif_percentual": 60.0, "otd_percentual": 80.0, "load_factor_medio_percentual": 76.23, "custo_por_km_medio": 5.658, "margem_media_pct": 15.06, "receita_frete_total": 29512.91}, {"codigo_segmento": "carga_geral", "segmento": "Carga geral", "mes": "2026-11-01", "viagens_entregues": 2, "otif_percentual": 50.0, "otd_percentual": 100.0, "load_factor_medio_percentual": 93.31, "custo_por_km_medio": 10.4507, "margem_media_pct": null, "receita_frete_total": null}, {"codigo_segmento": "fracionado", "segmento": "Carga fracionada", "mes": "2026-11-01", "viagens_entregues": 2, "otif_percentual": 50.0, "otd_percentual": 50.0, "load_factor_medio_percentual": 93.75, "custo_por_km_medio": 6.3151, "margem_media_pct": null, "receita_frete_total": null}], "tipos_veiculo": [{"codigo_tipo_veiculo": "utilitario", "tipo_veiculo": "Utilitário", "eixos": 2, "viagens": 13, "viagens_entregues": 13, "otif_percentual": 76.92, "otd_percentual": 92.31, "load_factor_medio_percentual": 77.19, "custo_por_km_medio": 12.8887, "distancia_total_km": 1168.8}, {"codigo_tipo_veiculo": "vuc", "tipo_veiculo": "VUC", "eixos": 2, "viagens": 55, "viagens_entregues": 55, "otif_percentual": 83.64, "otd_percentual": 83.64, "load_factor_medio_percentual": 72.25, "custo_por_km_medio": 7.7502, "distancia_total_km": 15462.81}, {"codigo_tipo_veiculo": "van", "tipo_veiculo": "Van / furgão", "eixos": 2, "viagens": 18, "viagens_entregues": 18, "otif_percentual": 94.44, "otd_percentual": 94.44, "load_factor_medio_percentual": 84.87, "custo_por_km_medio": 9.4058, "distancia_total_km": 2147.81}, {"codigo_tipo_veiculo": "truck", "tipo_veiculo": "Truck", "eixos": 3, "viagens": 118, "viagens_entregues": 116, "otif_percentual": 82.76, "otd_percentual": 87.93, "load_factor_medio_percentual": 72.38, "custo_por_km_medio": 4.6232, "distancia_total_km": 68984.61}, {"codigo_tipo_veiculo": "carreta", "tipo_veiculo": "Carreta", "eixos": 6, "viagens": 190, "viagens_entregues": 187, "otif_percentual": 85.03, "otd_percentual": 86.1, "load_factor_medio_percentual": 73.5, "custo_por_km_medio": 6.3174, "distancia_total_km": 119898.08}, {"codigo_tipo_veiculo": "bitrem", "tipo_veiculo": "Bitrem", "eixos": 7, "viagens": 58, "viagens_entregues": 58, "otif_percentual": 87.93, "otd_percentual": 94.83, "load_factor_medio_percentual": 73.69, "custo_por_km_medio": 6.793, "distancia_total_km": 40331.42}, {"codigo_tipo_veiculo": "rodotrem", "tipo_veiculo": "Rodotrem", "eixos": 9, "viagens": 3, "viagens_entregues": 3, "otif_percentual": 100.0, "otd_percentual": 100.0, "load_factor_medio_percentual": 73.39, "custo_por_km_medio": 8.6991, "distancia_total_km": 1629.65}], "operacoes": [{"codigo_tipo_operacao": "lotacao", "tipo_operacao": "Lotação", "viagens": 220, "viagens_entregues": 216, "otif_percentual": 86.57, "otd_percentual": 90.28, "load_factor_medio_percentual": 73.23, "custo_por_km_medio": 5.7244, "margem_media_pct": 14.55}, {"codigo_tipo_operacao": "distribuicao", "tipo_operacao": "Distribuição", "viagens": 118, "viagens_entregues": 118, "otif_percentual": 83.9, "otd_percentual": 87.29, "load_factor_medio_percentual": 73.66, "custo_por_km_medio": 7.4798, "margem_media_pct": 13.65}, {"codigo_tipo_operacao": "transferencia", "tipo_operacao": "Transferência", "viagens": 51, "viagens_entregues": 50, "otif_percentual": 86.0, "otd_percentual": 88.0, "load_factor_medio_percentual": 70.5, "custo_por_km_medio": 5.5223, "margem_media_pct": 14.12}, {"codigo_tipo_operacao": "coleta", "tipo_operacao": "Coleta", "viagens": 46, "viagens_entregues": 46, "otif_percentual": 84.78, "otd_percentual": 86.96, "load_factor_medio_percentual": 76.82, "custo_por_km_medio": 8.4271, "margem_media_pct": 15.7}, {"codigo_tipo_operacao": "fracionado", "tipo_operacao": "Fracionado", "viagens": 20, "viagens_entregues": 20, "otif_percentual": 70.0, "otd_percentual": 70.0, "load_factor_medio_percentual": 78.71, "custo_por_km_medio": 5.9007, "margem_media_pct": 14.07}], "parametros_segmento": [{"codigo_segmento": "carga_geral", "nome": "Carga geral", "descricao": "Lotação e carga seca geral", "unidade_predominante": "kg", "fator_cubagem_kg_m3": 300.0, "margem_minima_pct": 15.0, "meta_otif_pct": 92.0, "meta_otd_pct": 95.0, "tolerancia_atraso_horas": 2.0, "tolerancia_falta_pct": 0.5, "aliquota_ad_valorem": 0.0035, "aliquota_gris": 0.0015, "tarifa_minima_por_unidade_km": 0.12, "piso_coef_deslocamento_km_eixo": 0.85, "piso_custo_carga_descarga": 300.0, "ativo": true}, {"codigo_segmento": "carga_perigosa", "nome": "Carga perigosa", "descricao": "Produtos perigosos (classes ONU)", "unidade_predominante": "kg", "fator_cubagem_kg_m3": 300.0, "margem_minima_pct": 20.0, "meta_otif_pct": 95.0, "meta_otd_pct": 97.0, "tolerancia_atraso_horas": 2.0, "tolerancia_falta_pct": 0.0, "aliquota_ad_valorem": 0.005, "aliquota_gris": 0.004, "tarifa_minima_por_unidade_km": 0.22, "piso_coef_deslocamento_km_eixo": 1.1, "piso_custo_carga_descarga": 380.0, "ativo": true}, {"codigo_segmento": "conteiner", "nome": "Contêiner", "descricao": "Transporte de contêineres (porto/terminal)", "unidade_predominante": "unidades", "fator_cubagem_kg_m3": 300.0, "margem_minima_pct": 14.0, "meta_otif_pct": 90.0, "meta_otd_pct": 93.0, "tolerancia_atraso_horas": 12.0, "tolerancia_falta_pct": 0.0, "aliquota_ad_valorem": 0.003, "aliquota_gris": 0.0015, "tarifa_minima_por_unidade_km": 6.5, "piso_coef_deslocamento_km_eixo": 1.0, "piso_custo_carga_descarga": 400.0, "ativo": true}, {"codigo_segmento": "ecommerce_last_mile", "nome": "E-commerce / last mile", "descricao": "Entregas urbanas e last mile", "unidade_predominante": "unidades", "fator_cubagem_kg_m3": 200.0, "margem_minima_pct": 15.0, "meta_otif_pct": 94.0, "meta_otd_pct": 96.0, "tolerancia_atraso_horas": 2.0, "tolerancia_falta_pct": 0.1, "aliquota_ad_valorem": 0.005, "aliquota_gris": 0.0025, "tarifa_minima_por_unidade_km": 0.012, "piso_coef_deslocamento_km_eixo": 0.45, "piso_custo_carga_descarga": 120.0, "ativo": true}, {"codigo_segmento": "fracionado", "nome": "Carga fracionada", "descricao": "Coleta, consolidação e distribuição fracionada", "unidade_predominante": "kg", "fator_cubagem_kg_m3": 300.0, "margem_minima_pct": 18.0, "meta_otif_pct": 90.0, "meta_otd_pct": 94.0, "tolerancia_atraso_horas": 4.0, "tolerancia_falta_pct": 0.5, "aliquota_ad_valorem": 0.004, "aliquota_gris": 0.002, "tarifa_minima_por_unidade_km": 0.35, "piso_coef_deslocamento_km_eixo": 0.8, "piso_custo_carga_descarga": 250.0, "ativo": true}, {"codigo_segmento": "frota_propria", "nome": "Frota própria", "descricao": "Recorte de contratação: frota própria", "unidade_predominante": "kg", "fator_cubagem_kg_m3": 300.0, "margem_minima_pct": 10.0, "meta_otif_pct": 93.0, "meta_otd_pct": 96.0, "tolerancia_atraso_horas": 2.0, "tolerancia_falta_pct": 0.5, "aliquota_ad_valorem": 0.0, "aliquota_gris": 0.0, "tarifa_minima_por_unidade_km": 0.1, "piso_coef_deslocamento_km_eixo": 0.85, "piso_custo_carga_descarga": 300.0, "ativo": true}, {"codigo_segmento": "granel_liquido", "nome": "Granel líquido / combustíveis", "descricao": "Combustíveis e líquidos em tanque", "unidade_predominante": "litros", "fator_cubagem_kg_m3": 850.0, "margem_minima_pct": 14.0, "meta_otif_pct": 95.0, "meta_otd_pct": 97.0, "tolerancia_atraso_horas": 4.0, "tolerancia_falta_pct": 0.3, "aliquota_ad_valorem": 0.002, "aliquota_gris": 0.001, "tarifa_minima_por_unidade_km": 0.00035, "piso_coef_deslocamento_km_eixo": 0.95, "piso_custo_carga_descarga": 350.0, "ativo": true}, {"codigo_segmento": "granel_solido", "nome": "Granel sólido", "descricao": "Grãos, minérios e sólidos a granel", "unidade_predominante": "kg", "fator_cubagem_kg_m3": 750.0, "margem_minima_pct": 12.0, "meta_otif_pct": 94.0, "meta_otd_pct": 96.0, "tolerancia_atraso_horas": 6.0, "tolerancia_falta_pct": 1.0, "aliquota_ad_valorem": 0.0015, "aliquota_gris": 0.0008, "tarifa_minima_por_unidade_km": 0.09, "piso_coef_deslocamento_km_eixo": 0.88, "piso_custo_carga_descarga": 280.0, "ativo": true}, {"codigo_segmento": "mudancas", "nome": "Mudanças", "descricao": "Mudanças residenciais e comerciais", "unidade_predominante": "m3", "fator_cubagem_kg_m3": 200.0, "margem_minima_pct": 22.0, "meta_otif_pct": 90.0, "meta_otd_pct": 92.0, "tolerancia_atraso_horas": 8.0, "tolerancia_falta_pct": 0.5, "aliquota_ad_valorem": 0.004, "aliquota_gris": 0.002, "tarifa_minima_por_unidade_km": 0.45, "piso_coef_deslocamento_km_eixo": 0.85, "piso_custo_carga_descarga": 500.0, "ativo": true}, {"codigo_segmento": "refrigerado", "nome": "Carga refrigerada", "descricao": "Carga refrigerada/congelada com temperatura controlada", "unidade_predominante": "kg", "fator_cubagem_kg_m3": 250.0, "margem_minima_pct": 18.0, "meta_otif_pct": 93.0, "meta_otd_pct": 96.0, "tolerancia_atraso_horas": 1.0, "tolerancia_falta_pct": 0.2, "aliquota_ad_valorem": 0.0045, "aliquota_gris": 0.0025, "tarifa_minima_por_unidade_km": 0.18, "piso_coef_deslocamento_km_eixo": 0.98, "piso_custo_carga_descarga": 320.0, "ativo": true}, {"codigo_segmento": "tac_agregado", "nome": "TAC / agregado", "descricao": "Recorte de contratação: TAC/agregado", "unidade_predominante": "kg", "fator_cubagem_kg_m3": 300.0, "margem_minima_pct": 12.0, "meta_otif_pct": 92.0, "meta_otd_pct": 95.0, "tolerancia_atraso_horas": 2.0, "tolerancia_falta_pct": 0.5, "aliquota_ad_valorem": 0.002, "aliquota_gris": 0.001, "tarifa_minima_por_unidade_km": 0.11, "piso_coef_deslocamento_km_eixo": 0.85, "piso_custo_carga_descarga": 300.0, "ativo": true}, {"codigo_segmento": "veiculos_cegonha", "nome": "Veículos / cegonha", "descricao": "Veículos novos/usados em cegonha", "unidade_predominante": "unidades", "fator_cubagem_kg_m3": 300.0, "margem_minima_pct": 16.0, "meta_otif_pct": 92.0, "meta_otd_pct": 95.0, "tolerancia_atraso_horas": 6.0, "tolerancia_falta_pct": 0.0, "aliquota_ad_valorem": 0.0035, "aliquota_gris": 0.002, "tarifa_minima_por_unidade_km": 1.1, "piso_coef_deslocamento_km_eixo": 1.0, "piso_custo_carga_descarga": 350.0, "ativo": true}]}/*DADOS_FIM*/;
+
+const fmtPct = v => v === null || v === undefined ? "-" :
+  Number(v).toLocaleString("pt-BR", {minimumFractionDigits: 1,
+                                     maximumFractionDigits: 1}) + "%";
+const fmtNum = (v, casas = 2) => v === null || v === undefined ? "-" :
+  Number(v).toLocaleString("pt-BR", {minimumFractionDigits: casas,
+                                     maximumFractionDigits: casas});
+const fmtBRL = v => v === null || v === undefined ? "-" :
+  Number(v).toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+
+// ---------- Cards gerais (ponderados pelas viagens entregues) ----------
+(function cards() {
+  const seg = DADOS.segmentos || [];
+  const entregues = seg.reduce((s, x) => s + x.viagens_entregues, 0);
+  const ponderado = campo => entregues === 0 ? null :
+    seg.reduce((s, x) => s + (x[campo] || 0) * x.viagens_entregues, 0)
+    / entregues;
+  const receita = seg.reduce((s, x) => s + (x.receita_frete_total || 0), 0);
+  const itens = [
+    ["Viagens entregues", entregues.toLocaleString("pt-BR"),
+     "90 dias simulados + cenários de validação", ""],
+    ["OTIF geral", fmtPct(ponderado("otif_percentual")),
+     "no prazo e completo (estrito)", ""],
+    ["OTD geral", fmtPct(ponderado("otd_percentual")),
+     "entregas no prazo", "ambar"],
+    ["Load factor médio", fmtPct(ponderado("load_factor_medio_percentual")),
+     "dimensão que limita o veículo", ""],
+    ["Receita de frete (simulada)", fmtBRL(receita),
+     "soma das viagens com receita lançada", "ambar"],
+    ["Segmentos ativos", String(seg.length),
+     "todos os tipos de transporte do modelo", ""],
+  ];
+  document.getElementById("cards").innerHTML = itens.map(
+    ([rotulo, valor, nota, classe]) =>
+      `<div class="card ${classe}"><div class="rotulo">${rotulo}</div>
+       <div class="valor">${valor}</div><div class="nota">${nota}</div></div>`
+  ).join("");
+})();
+
+// ---------- Gráficos de barras com meta ----------
+function grafico(id, campo, campoMeta) {
+  const seg = [...(DADOS.segmentos || [])]
+    .sort((a, b) => (b[campo] || 0) - (a[campo] || 0));
+  document.getElementById(id).innerHTML = seg.map(x => {
+    const valor = x[campo], meta = x[campoMeta];
+    const abaixo = valor !== null && meta !== null && valor < meta;
+    return `<div class="barra-linha">
+      <div>${x.segmento}</div>
+      <div class="trilho">
+        <div class="preenchimento ${abaixo ? "abaixo" : ""}"
+             style="width:${Math.min(100, valor || 0)}%"></div>
+        <div class="meta" style="left:${Math.min(100, meta || 0)}%"
+             title="Meta ${fmtPct(meta)}"></div>
+      </div>
+      <div class="num">${fmtPct(valor)} / meta ${fmtPct(meta)}</div>
+    </div>`;
+  }).join("");
+}
+grafico("grafico-otif", "otif_percentual", "meta_otif_pct");
+grafico("grafico-otd", "otd_percentual", "meta_otd_pct");
+
+// ---------- Tabelas ----------
+(function tabelaMeses() {
+  const meses = DADOS.resumo_periodo || [];
+  const cab = ["Mês", "Entregues", "OTIF", "OTD", "OTIF c/ tolerância",
+               "Load factor", "Custo/km", "Receita", "Margem média"];
+  const linhas = meses.map(m => `<tr>
+    <td>${m.mes.slice(0, 7)}</td><td>${m.viagens_entregues}</td>
+    <td>${fmtPct(m.otif_percentual)}</td><td>${fmtPct(m.otd_percentual)}</td>
+    <td>${fmtPct(m.otif_tolerancia_percentual)}</td>
+    <td>${fmtPct(m.load_factor_medio_percentual)}</td>
+    <td>${fmtBRL(m.custo_por_km_medio)}</td>
+    <td>${fmtBRL(m.receita_frete_total)}</td>
+    <td>${fmtPct(m.margem_media_pct)}</td></tr>`).join("");
+  document.getElementById("tabela-meses").innerHTML =
+    "<thead><tr>" + cab.map(c => `<th>${c}</th>`).join("") +
+    "</tr></thead><tbody>" + linhas + "</tbody>";
+})();
+
+(function tabelaSegmentos() {
+  const seg = DADOS.segmentos || [];
+  const cab = ["Segmento", "Unidade", "Viagens", "OTIF", "Meta OTIF",
+               "OTD", "Load factor", "Custo/km", "Margem média",
+               "Margem mínima", "Abaixo do piso"];
+  const linhas = seg.map(x => `<tr>
+    <td>${x.segmento}</td><td>${x.unidade_predominante}</td>
+    <td>${x.viagens_entregues}/${x.viagens}</td>
+    <td class="${x.otif_vs_meta_pp >= 0 ? "ok" : "alerta"}">
+      ${fmtPct(x.otif_percentual)}</td>
+    <td>${fmtPct(x.meta_otif_pct)}</td>
+    <td>${fmtPct(x.otd_percentual)}</td>
+    <td>${fmtPct(x.load_factor_medio_percentual)}</td>
+    <td>${fmtBRL(x.custo_por_km_medio)}</td>
+    <td>${fmtPct(x.margem_media_pct)}</td>
+    <td>${fmtPct(x.margem_minima_pct)}</td>
+    <td>${x.viagens_abaixo_piso_referencia}</td></tr>`).join("");
+  document.getElementById("tabela-segmentos").innerHTML =
+    "<thead><tr>" + cab.map(c => `<th>${c}</th>`).join("") +
+    "</tr></thead><tbody>" + linhas + "</tbody>";
+})();
+
+// ---------- Simulador de precificação ----------
+const PARAMS = {};
+(DADOS.parametros_segmento || []).forEach(p => PARAMS[p.codigo_segmento] = p);
+
+// Exemplo inicial por segmento (valores ilustrativos editáveis)
+const EXEMPLOS = {
+  carga_geral:        {distancia:950, peso:18000, cubagem:85, quantidade:18000,
+                       valor:350000, tarifa:0.35, custoFixo:2500, custoKm:4.80,
+                       eixos:6, pedagioEixo:28.33, pracas:5},
+  fracionado:         {distancia:420, peso:6000, cubagem:28, quantidade:6000,
+                       valor:120000, tarifa:0.55, custoFixo:900, custoKm:3.20,
+                       eixos:3, pedagioEixo:18, pracas:3},
+  granel_solido:      {distancia:800, peso:42000, cubagem:55, quantidade:42000,
+                       valor:90000, tarifa:0.16, custoFixo:1800, custoKm:5.10,
+                       eixos:9, pedagioEixo:22, pracas:6},
+  granel_liquido:     {distancia:520, peso:25200, cubagem:30, quantidade:30000,
+                       valor:150000, tarifa:0.00042, custoFixo:1600, custoKm:4.60,
+                       eixos:6, pedagioEixo:25, pracas:4},
+  refrigerado:        {distancia:700, peso:20000, cubagem:80, quantidade:20000,
+                       valor:280000, tarifa:0.30, custoFixo:2200, custoKm:5.00,
+                       eixos:6, pedagioEixo:26, pracas:5},
+  conteiner:          {distancia:600, peso:26000, cubagem:67, quantidade:1,
+                       valor:400000, tarifa:9.50, custoFixo:1700, custoKm:4.70,
+                       eixos:6, pedagioEixo:25, pracas:4},
+  carga_perigosa:     {distancia:650, peso:22000, cubagem:70, quantidade:22000,
+                       valor:320000, tarifa:0.38, custoFixo:2400, custoKm:5.20,
+                       eixos:6, pedagioEixo:27, pracas:5},
+  veiculos_cegonha:   {distancia:900, peso:12600, cubagem:90, quantidade:9,
+                       valor:720000, tarifa:1.35, custoFixo:2600, custoKm:4.90,
+                       eixos:6, pedagioEixo:26, pracas:6},
+  mudancas:           {distancia:350, peso:7000, cubagem:42, quantidade:42,
+                       valor:60000, tarifa:0.65, custoFixo:1400, custoKm:3.40,
+                       eixos:3, pedagioEixo:16, pracas:2},
+  ecommerce_last_mile:{distancia:70, peso:900, cubagem:9, quantidade:420,
+                       valor:45000, tarifa:0.02, custoFixo:350, custoKm:2.10,
+                       eixos:2, pedagioEixo:8, pracas:1},
+  frota_propria:      {distancia:480, peso:16000, cubagem:60, quantidade:16000,
+                       valor:180000, tarifa:0.24, custoFixo:1500, custoKm:4.30,
+                       eixos:6, pedagioEixo:24, pracas:3},
+  tac_agregado:       {distancia:880, peso:27000, cubagem:88, quantidade:27000,
+                       valor:220000, tarifa:0.26, custoFixo:1700, custoKm:4.50,
+                       eixos:6, pedagioEixo:25, pracas:5},
+};
+const UNIDADE_ROTULO = {kg: "toneladas taxáveis", m3: "m³ taxáveis",
+                        litros: "litros", unidades: "unidades"};
+const TARIFA_ROTULO = {kg: "Tarifa (R$/ton-km)", m3: "Tarifa (R$/m³-km)",
+                       litros: "Tarifa (R$/litro-km)",
+                       unidades: "Tarifa (R$/unidade-km)"};
+
+const $ = id => document.getElementById(id);
+const numero = id => parseFloat($(id).value) || 0;
+
+function preencherSegmentos() {
+  $("f-segmento").innerHTML = Object.values(PARAMS)
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+    .map(p => `<option value="${p.codigo_segmento}">${p.nome}</option>`)
+    .join("");
+  $("f-segmento").value = "carga_geral";
+}
+
+function aplicarExemplo() {
+  const codigo = $("f-segmento").value;
+  const p = PARAMS[codigo], ex = EXEMPLOS[codigo] || {};
+  $("f-distancia").value = ex.distancia ?? 500;
+  $("f-peso").value = ex.peso ?? 10000;
+  $("f-cubagem").value = ex.cubagem ?? 40;
+  $("f-quantidade").value = ex.quantidade ?? 10000;
+  $("f-valor").value = ex.valor ?? 100000;
+  $("f-tarifa").value = ex.tarifa ?? 0.30;
+  $("f-custo-fixo").value = ex.custoFixo ?? 1500;
+  $("f-custo-km").value = ex.custoKm ?? 4.00;
+  $("f-eixos").value = ex.eixos ?? 6;
+  $("f-pedagio-eixo").value = ex.pedagioEixo ?? 25;
+  $("f-pracas").value = ex.pracas ?? 4;
+  $("f-imposto").value = 0;
+  $("f-piso-coef").value = p.piso_coef_deslocamento_km_eixo;
+  $("f-piso-cc").value = p.piso_custo_carga_descarga;
+  $("rotulo-quantidade").textContent =
+    `Quantidade (${p.unidade_predominante})`;
+  $("rotulo-tarifa").textContent = TARIFA_ROTULO[p.unidade_predominante];
+  simular();
+}
+
+function simular() {
+  const p = PARAMS[$("f-segmento").value];
+  if (!p) return;
+  const distancia = numero("f-distancia"), peso = numero("f-peso"),
+        cubagem = numero("f-cubagem"), quantidade = numero("f-quantidade"),
+        valor = numero("f-valor");
+  const pesoTaxavelKg = Math.max(peso, cubagem * p.fator_cubagem_kg_m3);
+  let qtdTaxavel;
+  if (p.unidade_predominante === "kg") qtdTaxavel = pesoTaxavelKg / 1000;
+  else if (p.unidade_predominante === "m3")
+    qtdTaxavel = Math.max(cubagem, peso / p.fator_cubagem_kg_m3, quantidade);
+  else if (p.unidade_predominante === "litros")
+    qtdTaxavel = quantidade > 0 ? quantidade : cubagem * 1000;
+  else qtdTaxavel = quantidade;
+
+  const tarifaMinima = Number(p.tarifa_minima_por_unidade_km);
+  const tarifa = Math.max(numero("f-tarifa"), tarifaMinima);
+  const fretePeso = qtdTaxavel * distancia * tarifa;
+  const adValorem = valor * Number(p.aliquota_ad_valorem);
+  const gris = valor * Number(p.aliquota_gris);
+  const receitaLiquida = fretePeso + adValorem + gris;
+  const pedagio = numero("f-pedagio-eixo") * numero("f-eixos")
+                  * numero("f-pracas");
+  const custoSemPedagio = numero("f-custo-fixo")
+                          + distancia * numero("f-custo-km");
+  const imposto = receitaLiquida * numero("f-imposto") / 100;
+  const lucro = receitaLiquida - custoSemPedagio - imposto;
+  const margem = receitaLiquida > 0 ? lucro / receitaLiquida * 100 : -100;
+  const aprovado = margem >= Number(p.margem_minima_pct);
+  const piso = distancia * numero("f-piso-coef") * numero("f-eixos")
+               + numero("f-piso-cc");
+  const acimaPiso = receitaLiquida >= piso;
+
+  const cartoes = [
+    ["Receita total do frete", fmtBRL(receitaLiquida + pedagio),
+     "receita líquida + pedágio (repasse)", ""],
+    ["Margem de contribuição", fmtPct(margem),
+     `mínima do segmento: ${fmtPct(p.margem_minima_pct)}`,
+     aprovado ? "" : "ambar"],
+    ["Status comercial",
+     `<span class="status ${aprovado ? "ok" : "alerta"}">` +
+     (aprovado ? "APROVADO" : "BLOQUEADO") + "</span>",
+     "trava pela margem mínima", aprovado ? "" : "ambar"],
+    ["Piso mínimo de referência", fmtBRL(piso),
+     "coeficientes configuráveis, não é tabela oficial", "ambar"],
+    ["Receita líquida vs. piso",
+     fmtPct(piso > 0 ? receitaLiquida / piso * 100 : null),
+     acimaPiso ? "acima do piso de referência"
+               : "ABAIXO do piso de referência",
+     acimaPiso ? "" : "ambar"],
+    ["Lucro bruto", fmtBRL(lucro), "pedágio se cancela (repasse)", ""],
+  ];
+  $("resultado").innerHTML = cartoes.map(
+    ([rotulo, valor, nota, classe]) =>
+      `<div class="card ${classe}"><div class="rotulo">${rotulo}</div>
+       <div class="valor">${valor}</div><div class="nota">${nota}</div></div>`
+  ).join("");
+  $("detalhe-resultado").textContent =
+    `Quantidade taxável: ${fmtNum(qtdTaxavel, 3)} ` +
+    `${UNIDADE_ROTULO[p.unidade_predominante]} (peso taxável ` +
+    `${fmtNum(pesoTaxavelKg, 0)} kg, fator de cubagem ` +
+    `${fmtNum(p.fator_cubagem_kg_m3, 0)} kg/m³). ` +
+    `Frete-peso ${fmtBRL(fretePeso)}` +
+    (tarifa > numero("f-tarifa")
+      ? ` com tarifa mínima do segmento aplicada (${fmtNum(tarifa, 6)})`
+      : "") +
+    ` + ad valorem ${fmtBRL(adValorem)} + GRIS ${fmtBRL(gris)} = ` +
+    `receita líquida ${fmtBRL(receitaLiquida)}. Pedágio ` +
+    `${fmtBRL(pedagio)} (${numero("f-eixos")} eixos x ` +
+    `${numero("f-pracas")} praças). Custo sem pedágio ` +
+    `${fmtBRL(custoSemPedagio)}, imposto ${fmtBRL(imposto)}.`;
+}
+
+preencherSegmentos();
+aplicarExemplo();
+$("f-segmento").addEventListener("change", aplicarExemplo);
+document.querySelectorAll("#simulador input").forEach(
+  campo => campo.addEventListener("input", simular));
+</script>
+</body>
+</html>
