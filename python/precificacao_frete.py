@@ -22,18 +22,25 @@ Regras centrais:
   e-commerce/last mile, frota propria, TAC/agregado) tem parametros
   proprios em SEGMENTOS: unidade predominante (kg/m3/litros/unidades),
   fator de cubagem, margem minima, aliquotas, tarifa minima e
-  coeficientes de referencia do piso minimo. Passar segmento=...
+  tipo de carga oficial padrao do piso minimo. Passar segmento=...
   aplica esses padroes; qualquer parametro pode ser sobrescrito.
-- Piso minimo: a comparacao usa coeficientes CONFIGURAVEIS
-  (piso = distancia x coef. por eixo-km x eixos + carga/descarga),
-  estrutura inspirada na formula do piso minimo de frete. NAO e a
-  tabela oficial vigente da ANTT: atualize os coeficientes.
+- Piso minimo: comparacao com os coeficientes OFICIAIS da ANTT
+  (Resolucao 5.867/2020, Anexo II, Portaria SUROC 22/2026, em vigor
+  desde 30/09/2026), em python/piso_antt.py: piso = distancia x CCD
+  + CC, retorno vazio obrigatorio = 0,92 x distancia de retorno x
+  CCD e pedagio fora do piso, como repasse. Segmentos fora do
+  ambito da PNPM-TRC nao tem piso automatico.
 - Pedagio pode ser informado fechado ou por eixo x pracas.
 =====================================================================
 """
 
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+try:
+    from piso_antt import MAPEAMENTO_SEGMENTO_ANTT, calcular_piso_antt
+except ImportError:  # importado como pacote a partir da raiz
+    from python.piso_antt import MAPEAMENTO_SEGMENTO_ANTT, calcular_piso_antt
 
 _CENTAVOS = Decimal("0.01")
 _MARGEM_CASAS = Decimal("0.0001")
@@ -87,8 +94,9 @@ class ParametrosSegmento:
 
     tarifa_minima_por_unidade_km e na unidade predominante:
     kg -> R$/ton-km, m3 -> R$/m3-km, litros -> R$/litro-km,
-    unidades -> R$/unidade-km. Os coeficientes de piso sao
-    referencias configuraveis, nao a tabela oficial da ANTT.
+    unidades -> R$/unidade-km. tipo_carga_antt_padrao e o tipo
+    oficial padrao do piso ANTT, ou None quando o segmento nao tem
+    correspondencia direta / esta fora do ambito da PNPM-TRC.
     """
 
     codigo: str
@@ -101,12 +109,11 @@ class ParametrosSegmento:
     aliquota_ad_valorem: Decimal
     aliquota_gris: Decimal
     tarifa_minima_por_unidade_km: Decimal
-    piso_coef_deslocamento_km_eixo: Decimal
-    piso_custo_carga_descarga: Decimal
+    tipo_carga_antt_padrao: str = None
 
 
 def _seg(codigo, nome, unidade, fator, margem, meta_otif, meta_otd,
-         ad_valorem, gris, tarifa_minima, piso_coef, piso_cc):
+         ad_valorem, gris, tarifa_minima):
     return ParametrosSegmento(
         codigo=codigo, nome=nome, unidade_predominante=unidade,
         fator_cubagem_kg_m3=Decimal(fator),
@@ -115,8 +122,7 @@ def _seg(codigo, nome, unidade, fator, margem, meta_otif, meta_otd,
         aliquota_ad_valorem=Decimal(ad_valorem),
         aliquota_gris=Decimal(gris),
         tarifa_minima_por_unidade_km=Decimal(tarifa_minima),
-        piso_coef_deslocamento_km_eixo=Decimal(piso_coef),
-        piso_custo_carga_descarga=Decimal(piso_cc),
+        tipo_carga_antt_padrao=MAPEAMENTO_SEGMENTO_ANTT[codigo],
     )
 
 
@@ -126,31 +132,29 @@ SEGMENTOS = {
     s.codigo: s
     for s in (
         _seg("carga_geral", "Carga geral", "kg", "300", "15", "92", "95",
-             "0.0035", "0.0015", "0.12", "0.85", "300"),
+             "0.0035", "0.0015", "0.12"),
         _seg("fracionado", "Carga fracionada", "kg", "300", "18", "90", "94",
-             "0.0040", "0.0020", "0.35", "0.80", "250"),
+             "0.0040", "0.0020", "0.35"),
         _seg("granel_solido", "Granel sólido", "kg", "750", "12", "94", "96",
-             "0.0015", "0.0008", "0.09", "0.88", "280"),
+             "0.0015", "0.0008", "0.09"),
         _seg("granel_liquido", "Granel líquido / combustíveis", "litros",
-             "850", "14", "95", "97", "0.0020", "0.0010", "0.00035",
-             "0.95", "350"),
+             "850", "14", "95", "97", "0.0020", "0.0010", "0.00035"),
         _seg("refrigerado", "Carga refrigerada", "kg", "250", "18", "93",
-             "96", "0.0045", "0.0025", "0.18", "0.98", "320"),
+             "96", "0.0045", "0.0025", "0.18"),
         _seg("conteiner", "Contêiner", "unidades", "300", "14", "90", "93",
-             "0.0030", "0.0015", "6.50", "1.00", "400"),
+             "0.0030", "0.0015", "6.50"),
         _seg("carga_perigosa", "Carga perigosa", "kg", "300", "20", "95",
-             "97", "0.0050", "0.0040", "0.22", "1.10", "380"),
+             "97", "0.0050", "0.0040", "0.22"),
         _seg("veiculos_cegonha", "Veículos / cegonha", "unidades", "300",
-             "16", "92", "95", "0.0035", "0.0020", "1.10", "1.00", "350"),
+             "16", "92", "95", "0.0035", "0.0020", "1.10"),
         _seg("mudancas", "Mudanças", "m3", "200", "22", "90", "92",
-             "0.0040", "0.0020", "0.45", "0.85", "500"),
+             "0.0040", "0.0020", "0.45"),
         _seg("ecommerce_last_mile", "E-commerce / last mile", "unidades",
-             "200", "15", "94", "96", "0.0050", "0.0025", "0.012",
-             "0.45", "120"),
+             "200", "15", "94", "96", "0.0050", "0.0025", "0.012"),
         _seg("frota_propria", "Frota própria", "kg", "300", "10", "93",
-             "96", "0", "0", "0.10", "0.85", "300"),
+             "96", "0", "0", "0.10"),
         _seg("tac_agregado", "TAC / agregado", "kg", "300", "12", "92",
-             "95", "0.0020", "0.0010", "0.11", "0.85", "300"),
+             "95", "0.0020", "0.0010", "0.11"),
     )
 }
 
@@ -191,31 +195,6 @@ def _validar_inteiro_positivo(valor, nome, maximo=None):
     return valor
 
 
-def calcular_piso_referencia(distancia_km, eixos, *,
-                             coef_deslocamento_km_eixo,
-                             custo_carga_descarga):
-    """Piso minimo de REFERENCIA (coeficientes configuraveis).
-
-    piso = distancia_km x coef. por eixo-km x eixos + carga/descarga.
-    Estrutura inspirada na formula do piso minimo de frete; nao
-    substitui a tabela oficial vigente da ANTT.
-    """
-    distancia = _validar(
-        "distancia_km", _para_decimal(distancia_km, "distancia_km"),
-        minimo=Decimal("0"), minimo_exclusivo=True,
-    )
-    coef = _validar(
-        "coef_deslocamento_km_eixo",
-        _para_decimal(coef_deslocamento_km_eixo, "coef_deslocamento_km_eixo"),
-        minimo=Decimal("0"),
-    )
-    cc = _validar(
-        "custo_carga_descarga",
-        _para_decimal(custo_carga_descarga, "custo_carga_descarga"),
-        minimo=Decimal("0"),
-    )
-    return _moeda(distancia * coef * _validar_eixos(eixos) + cc)
-
 
 @dataclass(frozen=True)
 class ResultadoPrecificacao:
@@ -236,7 +215,7 @@ class ResultadoPrecificacao:
     margem_contribuicao_percentual: Decimal  # sobre a receita liquida
     margem_minima_percentual: Decimal
     status_comercial: str              # "APROVADO" ou "BLOQUEADO"
-    # Dimensao de segmento/unidade e comparacao com o piso de referencia
+    # Dimensao de segmento/unidade e comparacao com o piso oficial ANTT
     segmento: str = "carga_geral"
     unidade_medida: str = "kg"
     quantidade_taxavel: Decimal = Decimal("0")  # ton, m3, litros ou un.
@@ -244,10 +223,22 @@ class ResultadoPrecificacao:
     eixos: int = None
     pedagio_por_eixo: Decimal = None
     pracas_pedagio: int = None
-    piso_minimo_referencia: Decimal = None
+    piso_minimo_antt: Decimal = None
     diferenca_para_piso: Decimal = None       # receita liquida - piso
     percentual_sobre_piso: Decimal = None     # receita liquida / piso %
-    status_piso: str = "SEM_REFERENCIA"       # ACIMA/ABAIXO/SEM_REFERENCIA
+    status_piso: str = "SEM_PISO_ANTT_APLICAVEL"
+    tabela_piso_antt: str = "A"
+    tipo_carga_antt: str = None
+    eixos_tabela_antt: int = None
+    ccd_antt: Decimal = None
+    cc_antt: Decimal = None
+    valor_retorno_vazio_antt: Decimal = Decimal("0.00")
+    versao_piso_antt: str = None
+
+    @property
+    def piso_minimo_referencia(self):
+        """Compatibilidade: hoje e o piso oficial da ANTT."""
+        return self.piso_minimo_antt
 
     @property
     def aprovado(self):
@@ -278,7 +269,15 @@ class ResultadoPrecificacao:
             "eixos": self.eixos,
             "pedagio_por_eixo": self.pedagio_por_eixo,
             "pracas_pedagio": self.pracas_pedagio,
-            "piso_minimo_referencia": self.piso_minimo_referencia,
+            "piso_minimo_antt": self.piso_minimo_antt,
+            "piso_minimo_referencia": self.piso_minimo_antt,
+            "tabela_piso_antt": self.tabela_piso_antt,
+            "tipo_carga_antt": self.tipo_carga_antt,
+            "eixos_tabela_antt": self.eixos_tabela_antt,
+            "ccd_antt": self.ccd_antt,
+            "cc_antt": self.cc_antt,
+            "valor_retorno_vazio_antt": self.valor_retorno_vazio_antt,
+            "versao_piso_antt": self.versao_piso_antt,
             "diferenca_para_piso": self.diferenca_para_piso,
             "percentual_sobre_piso": self.percentual_sobre_piso,
             "status_piso": self.status_piso,
@@ -311,6 +310,10 @@ class PrecificacaoFreteRodoviario:
         aliquota_gris=None,
         margem_minima_pct=None,
         aliquota_imposto=Decimal("0"),
+        tabela_piso_antt="A",
+        tipo_carga_antt=None,
+        distancia_retorno_vazio_km=0,
+        retorno_vazio_obrigatorio=False,
     ):
         # segmento=... aplica os padroes do segmento (fator de cubagem,
         # margem, aliquotas, unidade); parametros explicitos vencem.
@@ -340,6 +343,21 @@ class PrecificacaoFreteRodoviario:
                 minimo=Decimal("0"), minimo_exclusivo=True,
             )
         self.eixos = _validar_eixos(eixos) if eixos is not None else None
+        self.tabela_piso_antt = str(tabela_piso_antt).strip().upper()
+        if self.tabela_piso_antt not in ("A", "B", "C", "D"):
+            raise ValueError("tabela_piso_antt deve ser A, B, C ou D")
+        self.tipo_carga_antt = tipo_carga_antt
+        self.distancia_retorno_vazio_km = _validar(
+            "distancia_retorno_vazio_km",
+            _para_decimal(distancia_retorno_vazio_km,
+                          "distancia_retorno_vazio_km"),
+            minimo=Decimal("0"),
+        )
+        self.retorno_vazio_obrigatorio = bool(retorno_vazio_obrigatorio)
+        if self.retorno_vazio_obrigatorio and self.distancia_retorno_vazio_km <= 0:
+            raise ValueError(
+                "retorno_vazio_obrigatorio exige "
+                "distancia_retorno_vazio_km > 0")
         self.distancia_km = _validar(
             "distancia_km", _para_decimal(distancia_km, "distancia_km"),
             minimo=Decimal("0"), minimo_exclusivo=True,
@@ -451,28 +469,37 @@ class PrecificacaoFreteRodoviario:
         # unidades
         return self.quantidade if self.quantidade is not None else Decimal("0")
 
-    def calcular_piso_minimo_referencia(self, eixos=None, *,
-                                        coef_deslocamento_km_eixo=None,
-                                        custo_carga_descarga=None):
-        """Piso de referencia com os coeficientes do segmento.
+    def calcular_piso_minimo_antt(self, eixos=None, *, tabela=None,
+                                  tipo_carga_antt=None,
+                                  distancia_retorno_vazio_km=None,
+                                  retorno_vazio_obrigatorio=None):
+        """Piso oficial ANTT (ResultadoPisoANTT) desta cotacao.
 
-        Coeficientes configuraveis (sobrescreviveis aqui); nao e a
-        tabela oficial vigente da ANTT. Sem eixos conhecidos, retorna
-        None (sem referencia, em vez de chutar um numero).
+        Sem tipo_carga_antt explicito, usa o mapeamento padrao do
+        segmento; segmentos fora da PNPM-TRC retornam piso None com
+        status SEM_PISO_ANTT_APLICAVEL.
         """
-        eixos = self.eixos if eixos is None else _validar_eixos(eixos)
-        if eixos is None:
-            return None
-        seg = self.parametros_segmento or SEGMENTOS["carga_geral"]
-        coef = (seg.piso_coef_deslocamento_km_eixo
-                if coef_deslocamento_km_eixo is None
-                else coef_deslocamento_km_eixo)
-        cc = (seg.piso_custo_carga_descarga
-              if custo_carga_descarga is None else custo_carga_descarga)
-        return calcular_piso_referencia(
-            self.distancia_km, eixos,
-            coef_deslocamento_km_eixo=coef, custo_carga_descarga=cc,
+        return calcular_piso_antt(
+            self.distancia_km,
+            self.eixos if eixos is None else _validar_eixos(eixos),
+            tabela=self.tabela_piso_antt if tabela is None else tabela,
+            tipo_carga_antt=(self.tipo_carga_antt
+                             if tipo_carga_antt is None else tipo_carga_antt),
+            segmento=self.segmento,
+            distancia_retorno_vazio_km=(
+                self.distancia_retorno_vazio_km
+                if distancia_retorno_vazio_km is None
+                else distancia_retorno_vazio_km),
+            retorno_vazio_obrigatorio=(
+                self.retorno_vazio_obrigatorio
+                if retorno_vazio_obrigatorio is None
+                else retorno_vazio_obrigatorio),
         )
+
+    # Compatibilidade com o nome anterior: agora retorna o piso
+    # oficial (Decimal) ou None quando nao aplicavel/sem coeficiente.
+    def calcular_piso_minimo_referencia(self, eixos=None, **kw):
+        return self.calcular_piso_minimo_antt(eixos, **kw).piso_minimo_antt
 
     def _custo_sem_pedagio(self):
         return _moeda(self.custo_fixo_viagem + self.distancia_km * self.custo_variavel_km)
@@ -495,9 +522,11 @@ class PrecificacaoFreteRodoviario:
         pedagio_por_eixo=None,
         eixos=None,
         pracas_pedagio=1,
-        comparar_piso_referencia=True,
-        piso_coef_deslocamento_km_eixo=None,
-        piso_custo_carga_descarga=None,
+        comparar_piso_antt=True,
+        tabela_piso_antt=None,
+        tipo_carga_antt=None,
+        distancia_retorno_vazio_km=None,
+        retorno_vazio_obrigatorio=None,
         aliquota_imposto=None,
     ):
         """
@@ -509,7 +538,9 @@ class PrecificacaoFreteRodoviario:
         vale a tarifa minima do segmento (quando segmento foi dado).
         pedagio: valor fechado, OU pedagio_por_eixo x eixos x
         pracas_pedagio (nao os dois). eixos tambem alimenta a
-        comparacao com o piso minimo de referencia configuravel.
+        comparacao com o piso minimo oficial da ANTT. tabela_piso_antt
+        (A/B/C/D), tipo_carga_antt e retorno vazio sobrescrevem o
+        construtor nesta cotacao.
         aliquota_imposto: sobrescreve a do construtor nesta cotacao;
         incide sobre a receita liquida de repasses.
         """
@@ -617,28 +648,32 @@ class PrecificacaoFreteRodoviario:
 
         status = "APROVADO" if margem_pct >= self.margem_minima_pct else "BLOQUEADO"
 
-        # Comparacao com o piso minimo de referencia (configuravel).
-        # A base e a receita liquida de repasses (sem pedagio), que e
-        # o valor do frete comparavel ao piso.
+        # Comparacao com o piso minimo OFICIAL da ANTT. A base e a
+        # receita liquida de repasses (sem pedagio, que nao integra
+        # o piso e e acrescido por fora).
+        piso_resultado = None
         piso = None
-        if comparar_piso_referencia:
-            piso = self.calcular_piso_minimo_referencia(
-                eixos_cotacao,
-                coef_deslocamento_km_eixo=piso_coef_deslocamento_km_eixo,
-                custo_carga_descarga=piso_custo_carga_descarga,
+        if comparar_piso_antt:
+            piso_resultado = self.calcular_piso_minimo_antt(
+                eixos_cotacao, tabela=tabela_piso_antt,
+                tipo_carga_antt=tipo_carga_antt,
+                distancia_retorno_vazio_km=distancia_retorno_vazio_km,
+                retorno_vazio_obrigatorio=retorno_vazio_obrigatorio,
             )
+            piso = piso_resultado.piso_minimo_antt
         if piso is not None and piso > 0:
             diferenca_piso = receita_liquida - piso
             percentual_piso = (receita_liquida / piso * Decimal("100")).quantize(
                 Decimal("0.01"), rounding=ROUND_HALF_UP
             )
-            status_piso = ("ACIMA_DO_PISO_REFERENCIA"
+            status_piso = ("ACIMA_DO_PISO_ANTT"
                            if receita_liquida >= piso
-                           else "ABAIXO_DO_PISO_REFERENCIA")
+                           else "ABAIXO_DO_PISO_ANTT")
         else:
             diferenca_piso = None
             percentual_piso = None
-            status_piso = "SEM_REFERENCIA"
+            status_piso = (piso_resultado.status if piso_resultado
+                           else "COMPARACAO_PISO_DESLIGADA")
 
         return ResultadoPrecificacao(
             peso_taxavel_kg=peso_taxavel_kg,
@@ -665,10 +700,23 @@ class PrecificacaoFreteRodoviario:
             eixos=eixos_cotacao,
             pedagio_por_eixo=pedagio_por_eixo_decimal,
             pracas_pedagio=pracas,
-            piso_minimo_referencia=piso,
+            piso_minimo_antt=piso,
             diferenca_para_piso=diferenca_piso,
             percentual_sobre_piso=percentual_piso,
             status_piso=status_piso,
+            tabela_piso_antt=(piso_resultado.tabela if piso_resultado
+                              else self.tabela_piso_antt),
+            tipo_carga_antt=(piso_resultado.tipo_carga_antt
+                             if piso_resultado else self.tipo_carga_antt),
+            eixos_tabela_antt=(piso_resultado.eixos_tabela
+                               if piso_resultado else None),
+            ccd_antt=piso_resultado.ccd if piso_resultado else None,
+            cc_antt=piso_resultado.cc if piso_resultado else None,
+            valor_retorno_vazio_antt=(
+                piso_resultado.valor_retorno_vazio if piso_resultado
+                else Decimal("0.00")),
+            versao_piso_antt=(piso_resultado.versao if piso_resultado
+                              else None),
         )
 
 
@@ -687,7 +735,7 @@ if __name__ == "__main__":
         custo_variavel_km="4.80",  # combustivel + manutencao por km
         aliquota_imposto="0.10",   # ilustrativo; varia por regime/UF
         segmento="carga_geral",    # parametros do segmento
-        eixos=6,                   # carreta: pedagio e piso por eixo
+        eixos=6,                   # carreta: pedagio por eixo e piso ANTT
     )
 
     resultado = motor.calcular_preco_sugerido(

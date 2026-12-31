@@ -22,9 +22,12 @@
 --   flag_otd/flag_otif sao ESTRITAS (prazo exato, quantidade exata);
 --   flag_otd_tolerancia/flag_otif_tolerancia aplicam a tolerancia de
 --   atraso (horas) e de falta (%) configurada para o segmento.
--- - piso_referencia e a referencia CONFIGURAVEL de piso minimo
---   (distancia x coeficiente por eixo-km x eixos + carga/descarga).
---   Nao e a tabela oficial da ANTT: confira os coeficientes vigentes.
+-- - piso_antt usa os coeficientes OFICIAIS vigentes em
+--   logistica.piso_antt_coeficiente (seed: Portaria SUROC 22/2026):
+--   distancia x CCD + CC + 0,92 x retorno obrigatorio x CCD.
+--   Pedagio fora do piso. Sem tipo aplicavel ou sem coeficiente
+--   oficial para a combinacao, piso_antt e NULL com status explicito.
+--   Eixos sem coluna usam a inferior, ou a superior se nao houver.
 -- =====================================================================
 
 -- 1. View consolidada por viagem
@@ -188,21 +191,57 @@ SELECT
             / v.receita_frete * 100, 2)
     END AS margem_realizada_pct,
 
-    -- Referencia configuravel de piso minimo e posicao da receita
-    ROUND(
-        v.distancia_km * seg.piso_coef_deslocamento_km_eixo
-            * COALESCE(ve.eixos, tv.eixos, 0)
-        + seg.piso_custo_carga_descarga, 2
-    ) AS piso_referencia,
+    -- Piso minimo OFICIAL da ANTT e posicao da receita (sem pedagio,
+    -- que nao integra o piso). Receita do seed e simulada.
+    v.tabela_piso_antt,
+    COALESCE(v.tipo_carga_antt, mapa.tipo_carga) AS tipo_carga_antt,
+    coef.eixos AS eixos_tabela_antt,
+    coef.ccd AS ccd_antt,
+    coef.cc AS cc_antt,
+    versao.codigo_versao AS versao_piso_antt,
+    versao.portaria AS fonte_piso_antt,
+    versao.vigencia_inicio AS vigencia_piso_antt,
+    CASE WHEN coef.ccd IS NULL THEN NULL
+         ELSE ROUND(CASE WHEN v.retorno_vazio_obrigatorio
+                         THEN 0.92 * v.distancia_retorno_vazio_km * coef.ccd
+                         ELSE 0 END, 2)
+    END AS valor_retorno_vazio_antt,
+    CASE WHEN coef.ccd IS NULL THEN NULL
+         ELSE ROUND(v.distancia_km * coef.ccd + coef.cc
+                    + CASE WHEN v.retorno_vazio_obrigatorio
+                           THEN 0.92 * v.distancia_retorno_vazio_km * coef.ccd
+                           ELSE 0 END, 2)
+    END AS piso_antt,
+    CASE WHEN coef.ccd IS NULL OR v.receita_frete IS NULL THEN NULL
+         ELSE ROUND(v.receita_frete
+                    - (v.distancia_km * coef.ccd + coef.cc
+                       + CASE WHEN v.retorno_vazio_obrigatorio
+                              THEN 0.92 * v.distancia_retorno_vazio_km
+                                   * coef.ccd
+                              ELSE 0 END), 2)
+    END AS diferenca_para_piso_antt,
+    CASE WHEN coef.ccd IS NULL OR v.receita_frete IS NULL THEN NULL
+         ELSE ROUND(v.receita_frete
+                    / (v.distancia_km * coef.ccd + coef.cc
+                       + CASE WHEN v.retorno_vazio_obrigatorio
+                              THEN 0.92 * v.distancia_retorno_vazio_km
+                                   * coef.ccd
+                              ELSE 0 END) * 100, 2)
+    END AS percentual_sobre_piso_antt,
     CASE
-        WHEN v.receita_frete IS NULL THEN NULL
-        WHEN v.receita_frete >=
-             v.distancia_km * seg.piso_coef_deslocamento_km_eixo
-                 * COALESCE(ve.eixos, tv.eixos, 0)
-             + seg.piso_custo_carga_descarga
-        THEN 'ACIMA_DO_PISO_REFERENCIA'
-        ELSE 'ABAIXO_DO_PISO_REFERENCIA'
-    END AS status_piso_referencia
+        WHEN COALESCE(v.tipo_carga_antt, mapa.tipo_carga) IS NULL
+            THEN 'SEM_PISO_ANTT_APLICAVEL'
+        WHEN COALESCE(ve.eixos, tv.eixos) IS NULL
+            THEN 'SEM_EIXOS_PARA_PISO'
+        WHEN coef.ccd IS NULL THEN 'SEM_COEFICIENTE_OFICIAL'
+        WHEN v.receita_frete IS NULL THEN 'SEM_RECEITA_PARA_COMPARAR'
+        WHEN v.receita_frete >= v.distancia_km * coef.ccd + coef.cc
+             + CASE WHEN v.retorno_vazio_obrigatorio
+                    THEN 0.92 * v.distancia_retorno_vazio_km * coef.ccd
+                    ELSE 0 END
+            THEN 'ACIMA_DO_PISO_ANTT'
+        ELSE 'ABAIXO_DO_PISO_ANTT'
+    END AS status_piso_antt
 
 FROM logistica.viagem v
 JOIN logistica.cliente   c   ON c.id_cliente   = v.id_cliente
@@ -213,7 +252,24 @@ JOIN logistica.tipo_operacao op
      ON op.codigo_tipo_operacao = v.codigo_tipo_operacao
 LEFT JOIN logistica.tipo_veiculo_ref tv
      ON tv.codigo_tipo_veiculo = ve.codigo_tipo_veiculo
-LEFT JOIN logistica.custo_frota cf ON cf.id_viagem = v.id_viagem;
+LEFT JOIN logistica.custo_frota cf ON cf.id_viagem = v.id_viagem
+LEFT JOIN logistica.segmento_piso_antt mapa
+     ON mapa.codigo_segmento = v.codigo_segmento
+LEFT JOIN logistica.piso_antt_versao versao ON versao.vigente
+LEFT JOIN LATERAL (
+    SELECT c.eixos, c.ccd, c.cc
+    FROM logistica.piso_antt_coeficiente c
+    WHERE c.codigo_versao = versao.codigo_versao
+      AND c.tabela = v.tabela_piso_antt
+      AND c.tipo_carga = COALESCE(v.tipo_carga_antt, mapa.tipo_carga)
+      AND c.eixos = CASE
+          WHEN COALESCE(ve.eixos, tv.eixos) IN (2, 3, 4, 5, 6, 7, 9)
+              THEN COALESCE(ve.eixos, tv.eixos)
+          WHEN COALESCE(ve.eixos, tv.eixos) > 9 THEN 9
+          WHEN COALESCE(ve.eixos, tv.eixos) = 8 THEN 7
+          WHEN COALESCE(ve.eixos, tv.eixos) < 2 THEN 2
+      END
+) coef ON TRUE;
 
 -- 2. Resumo mensal (mes da ENTREGA). So viagens entregues entram;
 --    AVG ignora NULLs, entao custo medio usa so viagens com custo.
@@ -270,9 +326,8 @@ SELECT
     SUM(k.custo_total_viagem) FILTER (WHERE k.data_realizada IS NOT NULL)
                                               AS custo_total,
     SUM(k.distancia_km)                       AS distancia_total_km,
-    COUNT(*) FILTER (WHERE k.status_piso_referencia
-                     = 'ABAIXO_DO_PISO_REFERENCIA')
-                                              AS viagens_abaixo_piso_referencia
+    COUNT(*) FILTER (WHERE k.status_piso_antt = 'ABAIXO_DO_PISO_ANTT')
+                                              AS viagens_abaixo_piso_antt
 FROM logistica.segmento seg
 LEFT JOIN logistica.vw_kpi_viagens k
        ON k.codigo_segmento = seg.codigo_segmento

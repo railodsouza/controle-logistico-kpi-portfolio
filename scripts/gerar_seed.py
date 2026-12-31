@@ -6,13 +6,18 @@ Conteudo gerado:
 1. Dimensoes configuraveis: 12 segmentos, tipos de veiculo e tipos de
    operacao, com parametros ILUSTRATIVOS (unidade predominante, fator
    de cubagem, margem minima, metas OTIF/OTD, tolerancias, tarifa
-   minima e coeficientes de referencia do piso minimo - nao e a
-   tabela oficial da ANTT).
+   minima) e coeficientes OFICIAIS do piso minimo ANTT
+   (Portaria SUROC 22/2026), vindos de python/piso_antt.py.
 2. Os 5 cenarios de validacao historicos (VIG-2026-001..005, nov/2026),
    preservados exatamente: OTD 75%, OTIF 50%, VUC com load factor
    100% e viagem em transito com flags NULL.
 3. Cerca de 90 dias de operacao SIMULADA (01/08/2026 a 29/10/2026)
    em todos os segmentos, com frota, motoristas e clientes ficticios.
+   Nos segmentos com piso ANTT aplicavel, receita e custo simulados
+   sao ancorados no piso oficial vigente (maioria acima, minoria
+   abaixo de proposito, para o KPI de conformidade ser demonstrável);
+   a versao vigente e a regua de demonstracao de todo o seed, sem
+   conclusao juridica retroativa para viagens anteriores a vigencia.
 
 Todos os dados sao FICTICIOS. CPFs/CNPJs/placas sao gerados com
 digitos verificadores validos apenas para passar nos CHECKs.
@@ -31,6 +36,13 @@ sys.path.insert(
     0, os.path.join(os.path.dirname(__file__), "..", "python")
 )
 from precificacao_frete import SEGMENTOS  # noqa: E402
+from piso_antt import (  # noqa: E402
+    COEFICIENTES, EIXOS_TABELA, MAPEAMENTO_SEGMENTO_ANTT,
+    calcular_piso_antt,
+    OBSERVACOES_MAPEAMENTO, TIPOS_CARGA_ANTT, VERSAO_CODIGO,
+    VERSAO_DIESEL_REFERENCIA, VERSAO_FONTE_URL, VERSAO_PORTARIA,
+    VERSAO_RESOLUCAO, VERSAO_VIGENCIA_INICIO,
+)
 
 SEMENTE = 42
 INICIO_SIMULACAO = date(2026, 8, 1)
@@ -337,9 +349,9 @@ def gerar_seed():
         "--\n"
         "-- Conteudo:\n"
         "--   1. Dimensoes: 12 segmentos parametrizaveis, tipos de veiculo\n"
-        "--      e tipos de operacao (valores ILUSTRATIVOS; coeficientes\n"
-        "--      de piso sao referencia configuravel, nao tabela oficial\n"
-        "--      da ANTT).\n"
+        "--      e tipos de operacao (parametros comerciais ILUSTRATIVOS;\n"
+        "--      coeficientes do piso sao os OFICIAIS da ANTT, Portaria\n"
+        "--      SUROC 22/2026, em vigor desde 30/09/2026).\n"
         "--   2. Cenarios de validacao VIG-2026-001..005 (nov/2026):\n"
         "--      001 no prazo completa, 002 atrasada, 003 VUC cheio em\n"
         "--      volume (load factor 100%), 004 avaria/falta parcial,\n"
@@ -364,8 +376,6 @@ def gerar_seed():
             tol_atraso, tol_falta,
             str(seg.aliquota_ad_valorem), str(seg.aliquota_gris),
             str(seg.tarifa_minima_por_unidade_km),
-            str(seg.piso_coef_deslocamento_km_eixo),
-            str(seg.piso_custo_carga_descarga),
         ])
     linhas.append("\n-- 1a. Segmentos parametrizaveis\n")
     linhas.append(insert_em_lotes(
@@ -374,8 +384,7 @@ def gerar_seed():
          "fator_cubagem_kg_m3", "margem_minima_pct", "meta_otif_pct",
          "meta_otd_pct", "tolerancia_atraso_horas", "tolerancia_falta_pct",
          "aliquota_ad_valorem", "aliquota_gris",
-         "tarifa_minima_por_unidade_km", "piso_coef_deslocamento_km_eixo",
-         "piso_custo_carga_descarga"],
+         "tarifa_minima_por_unidade_km"],
         seg_linhas,
     ))
     linhas.append("\n-- 1b. Tipos de veiculo parametrizaveis\n")
@@ -392,6 +401,45 @@ def gerar_seed():
         "logistica.tipo_operacao",
         ["codigo_tipo_operacao", "nome", "descricao"],
         [[sql_str(c), sql_str(n), sql_str(d)] for c, n, d in TIPOS_OPERACAO],
+    ))
+
+    # 1d. Piso minimo ANTT: versao oficial, coeficientes e mapeamento
+    linhas.append("\n-- 1d. Piso minimo ANTT (coeficientes oficiais)\n")
+    linhas.append(insert_em_lotes(
+        "logistica.piso_antt_versao",
+        ["codigo_versao", "resolucao", "portaria", "vigencia_inicio",
+         "vigencia_fim", "diesel_referencia", "fonte_url", "vigente"],
+        [[sql_str(VERSAO_CODIGO), sql_str(VERSAO_RESOLUCAO),
+          sql_str(VERSAO_PORTARIA), sql_str(VERSAO_VIGENCIA_INICIO),
+          "NULL", str(VERSAO_DIESEL_REFERENCIA),
+          sql_str(VERSAO_FONTE_URL), "TRUE"]],
+    ))
+    coef_linhas = []
+    for tabela, cargas in COEFICIENTES.items():
+        for tipo_carga, valores in cargas.items():
+            for eixos, par in zip(EIXOS_TABELA, valores):
+                if par is None:
+                    continue  # celula em branco na portaria
+                coef_linhas.append([
+                    sql_str(VERSAO_CODIGO), sql_str(tabela),
+                    sql_str(tipo_carga),
+                    sql_str(TIPOS_CARGA_ANTT[tipo_carga]), str(eixos),
+                    str(par[0]), str(par[1]),
+                ])
+    linhas.append(insert_em_lotes(
+        "logistica.piso_antt_coeficiente",
+        ["codigo_versao", "tabela", "tipo_carga", "nome_tipo_carga",
+         "eixos", "ccd", "cc"],
+        coef_linhas,
+    ))
+    linhas.append(insert_em_lotes(
+        "logistica.segmento_piso_antt",
+        ["codigo_segmento", "tipo_carga", "observacao"],
+        [[sql_str(codigo),
+          sql_str(MAPEAMENTO_SEGMENTO_ANTT[codigo])
+          if MAPEAMENTO_SEGMENTO_ANTT[codigo] else "NULL",
+          sql_str(OBSERVACOES_MAPEAMENTO[codigo])]
+         for codigo in SEGMENTOS],
     ))
 
     # 2. Frota, motoristas e clientes ---------------------------------
@@ -531,6 +579,9 @@ def gerar_seed():
     pesos_segmentos = [PERFIS[c]["peso"] for c in codigos_segmentos]
     contador = 0
     contagem_segmento = {c: 0 for c in codigos_segmentos}
+    # RNG separado: ancorar receita/custo no piso nao desloca a
+    # sequencia principal que gera atrasos, avarias e cargas.
+    rng_piso = random.Random(SEMENTE + 2026)
     for dia in range(DIAS_SIMULACAO):
         data_dia = INICIO_SIMULACAO + timedelta(days=dia)
         # Fim de semana opera menos (last mile e distribuicao seguem)
@@ -596,6 +647,35 @@ def gerar_seed():
             margem_alvo = rng.uniform(*perfil["margem"]) / 100
             receita = custo_total * (1 + margem_alvo)
 
+            # Segmento com piso oficial aplicavel: ancora a receita
+            # simulada no piso ANTT vigente (tabela A, mapeamento do
+            # segmento, retorno vazio do conteiner). Cerca de 15% das
+            # viagens ficam abaixo de proposito, para demonstrar o
+            # KPI; o custo acompanha a margem alvo e a diferenca vai
+            # para o custo fixo alocado (motorista, depreciacao,
+            # seguros e demais custos nao modelados item a item).
+            piso = calcular_piso_antt(
+                distancia, veiculo["eixos"], tabela="A",
+                segmento=codigo_segmento,
+                distancia_retorno_vazio_km=(
+                    distancia if codigo_segmento == "conteiner" else 0),
+                retorno_vazio_obrigatorio=(
+                    codigo_segmento == "conteiner"),
+            ).piso_minimo_antt
+            if piso is not None:
+                if rng_piso.random() < 0.15:
+                    fator_piso = rng_piso.uniform(0.90, 0.995)
+                else:
+                    fator_piso = rng_piso.uniform(1.00, 1.28)
+                receita = float(piso) * fator_piso
+                custo_alvo = receita / (1 + margem_alvo)
+                custo_fixo = max(
+                    50.0,
+                    custo_fixo + (custo_alvo - custo_total),
+                )
+                custo_total = (combustivel + pedagio + manutencao
+                               + custo_fixo)
+
             viagem = adicionar_viagem(
                 codigo_viagem=f"SIM-2026-{contador:04d}",
                 id_veiculo=veiculo["id"],
@@ -630,7 +710,9 @@ def gerar_seed():
     linhas.append(insert_em_lotes(
         "logistica.viagem",
         ["codigo_viagem", "id_veiculo", "id_motorista", "id_cliente",
-         "codigo_segmento", "codigo_tipo_operacao", "peso_transportado_kg",
+         "codigo_segmento", "codigo_tipo_operacao", "tabela_piso_antt",
+         "tipo_carga_antt", "distancia_retorno_vazio_km",
+         "retorno_vazio_obrigatorio", "peso_transportado_kg",
          "cubagem_transportada_m3", "quantidade_unidade", "unidade_medida",
          "distancia_km", "valor_mercadoria", "receita_frete",
          "qtd_pedida", "qtd_entregue", "data_prevista", "data_realizada",
@@ -638,6 +720,10 @@ def gerar_seed():
         [[sql_str(v["codigo_viagem"]), str(v["id_veiculo"]),
           str(v["id_motorista"]), str(v["id_cliente"]),
           sql_str(v["codigo_segmento"]), sql_str(v["codigo_tipo_operacao"]),
+          sql_str("A"), "NULL",
+          sql_num(v["distancia_km"]
+                  if v["codigo_segmento"] == "conteiner" else 0),
+          "TRUE" if v["codigo_segmento"] == "conteiner" else "FALSE",
           sql_num(v["peso_transportado_kg"]),
           sql_num(v["cubagem_transportada_m3"]),
           sql_num(v["quantidade_unidade"], 3), sql_str(v["unidade_medida"]),

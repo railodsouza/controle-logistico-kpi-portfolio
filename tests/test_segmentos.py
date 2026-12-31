@@ -2,7 +2,7 @@
 
 Cobrem: parametros por segmento, unidades diferentes (kg/m3/litros/
 unidades), pedagio por eixo, tarifa minima do segmento e comparacao
-com o piso minimo de referencia configuravel.
+com o piso minimo oficial da ANTT.
 """
 import os
 import sys
@@ -14,7 +14,6 @@ from precificacao_frete import (
     SEGMENTOS,
     PrecificacaoFreteRodoviario,
     calcular_pedagio_por_eixo,
-    calcular_piso_referencia,
     parametros_segmento,
 )
 
@@ -202,56 +201,68 @@ class TestPedagioPorEixo(unittest.TestCase):
             motor(eixos=13)
 
 
-class TestPisoReferencia(unittest.TestCase):
-    def test_formula_configuravel(self):
-        # 950 km x 0,85/eixo-km x 6 eixos + 300 = 5.145,00
-        piso = calcular_piso_referencia(
-            950, 6, coef_deslocamento_km_eixo="0.85",
-            custo_carga_descarga=300,
-        )
-        self.assertEqual(piso, Decimal("5145.00"))
-
-    def test_acima_e_abaixo_do_piso(self):
+class TestPisoANTT(unittest.TestCase):
+    def test_formula_oficial_carga_geral_6_eixos(self):
+        # Tabela A, carga geral, 6 eixos: CCD 7,5347 e CC 671,93.
+        # 950 x 7,5347 + 671,93 = 7.829,90 (Portaria SUROC 22/2026).
         m = motor(segmento="carga_geral", eixos=6, distancia_km=950,
                   peso_real_kg=18000, cubagem_m3=85,
                   valor_mercadoria=350000)
         acima = m.calcular_preco_sugerido(tarifa_por_ton_km="0.35",
                                           pedagio=0)
-        self.assertEqual(acima.piso_minimo_referencia, Decimal("5145.00"))
-        self.assertEqual(acima.status_piso, "ACIMA_DO_PISO_REFERENCIA")
+        self.assertEqual(acima.piso_minimo_antt, Decimal("7829.90"))
+        self.assertEqual(acima.ccd_antt, Decimal("7.5347"))
+        self.assertEqual(acima.cc_antt, Decimal("671.93"))
+        self.assertEqual(acima.status_piso, "ACIMA_DO_PISO_ANTT")
         self.assertGreater(acima.percentual_sobre_piso, Decimal("100"))
         self.assertEqual(acima.diferenca_para_piso,
-                         acima.receita_liquida_repasses - Decimal("5145.00"))
+                         acima.receita_liquida_repasses - Decimal("7829.90"))
         abaixo = m.calcular_preco_sugerido(tarifa_por_ton_km="0.12",
                                            pedagio=0)
-        self.assertEqual(abaixo.status_piso, "ABAIXO_DO_PISO_REFERENCIA")
+        self.assertEqual(abaixo.status_piso, "ABAIXO_DO_PISO_ANTT")
         self.assertLess(abaixo.diferenca_para_piso, Decimal("0"))
 
-    def test_coeficientes_sobrescreviveis(self):
+    def test_tabela_e_tipo_sobrescreviveis(self):
         m = motor(segmento="carga_geral", eixos=6, distancia_km=100)
         r = m.calcular_preco_sugerido(
             tarifa_por_ton_km="0.35", pedagio=0,
-            piso_coef_deslocamento_km_eixo="2.00",
-            piso_custo_carga_descarga=1000,
+            tabela_piso_antt="C", tipo_carga_antt="neogranel",
         )
-        # 100 x 2,00 x 6 + 1.000 = 2.200,00
-        self.assertEqual(r.piso_minimo_referencia, Decimal("2200.00"))
+        # Tabela C, neogranel, 6 eixos: 100 x 6,4924 + 231,17
+        self.assertEqual(r.piso_minimo_antt, Decimal("880.41"))
+        self.assertEqual(r.tabela_piso_antt, "C")
+        self.assertEqual(r.tipo_carga_antt, "neogranel")
 
-    def test_sem_eixos_sem_referencia(self):
+    def test_segmento_fora_da_pnpm_sem_piso_automatico(self):
+        for segmento in ("fracionado", "ecommerce_last_mile",
+                         "frota_propria", "tac_agregado"):
+            kw = dict(segmento=segmento, eixos=6)
+            if segmento == "ecommerce_last_mile":
+                kw["quantidade"] = 100
+            r = motor(**kw).calcular_preco_sugerido(
+                tarifa_por_ton_km="0.35",
+                tarifa_por_unidade_km=None, pedagio=0) \
+                if segmento != "ecommerce_last_mile" else \
+                motor(**kw).calcular_preco_sugerido(
+                    tarifa_por_unidade_km="0.02", pedagio=0)
+            self.assertIsNone(r.piso_minimo_antt, segmento)
+            self.assertEqual(r.status_piso, "SEM_PISO_ANTT_APLICAVEL",
+                             segmento)
+
+    def test_sem_eixos_sem_piso(self):
         r = motor(segmento="carga_geral").calcular_preco_sugerido(
             tarifa_por_ton_km="0.35", pedagio=0
         )
-        self.assertIsNone(r.piso_minimo_referencia)
-        self.assertEqual(r.status_piso, "SEM_REFERENCIA")
+        self.assertIsNone(r.piso_minimo_antt)
+        self.assertEqual(r.status_piso, "SEM_EIXOS_PARA_PISO")
 
     def test_comparacao_pode_ser_desligada(self):
         r = motor(segmento="carga_geral", eixos=6).calcular_preco_sugerido(
             tarifa_por_ton_km="0.35", pedagio=0,
-            comparar_piso_referencia=False,
+            comparar_piso_antt=False,
         )
-        self.assertIsNone(r.piso_minimo_referencia)
-        self.assertEqual(r.status_piso, "SEM_REFERENCIA")
-
+        self.assertIsNone(r.piso_minimo_antt)
+        self.assertEqual(r.status_piso, "COMPARACAO_PISO_DESLIGADA")
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,7 +3,8 @@
 Exporta os KPIs das views SQL para o dashboard estatico (docs/).
 
 Le vw_kpi_resumo_periodo, vw_kpi_segmento, vw_kpi_segmento_mes,
-vw_kpi_tipo_veiculo, vw_kpi_operacao e a tabela segmento via psql
+vw_kpi_tipo_veiculo, vw_kpi_operacao, a tabela segmento e as tabelas
+versionadas do piso minimo oficial da ANTT via psql
 (sem dependencias Python), grava docs/dados.json e injeta o mesmo
 JSON em docs/index.html entre os marcadores DADOS_INICIO/DADOS_FIM,
 para a pagina funcionar tambem aberta como arquivo local.
@@ -46,6 +47,23 @@ CONSULTAS = {
     "parametros_segmento": (
         "SELECT coalesce(json_agg(row_to_json(t) "
         "ORDER BY codigo_segmento), '[]') FROM logistica.segmento t"
+    ),
+    "piso_antt_versao": (
+        "SELECT coalesce(json_agg(row_to_json(t) "
+        "ORDER BY vigencia_inicio DESC), '[]') "
+        "FROM logistica.piso_antt_versao t WHERE vigente"
+    ),
+    "piso_antt_coeficientes": (
+        "SELECT coalesce(json_agg(row_to_json(t) "
+        "ORDER BY tabela, tipo_carga, eixos), '[]') "
+        "FROM logistica.piso_antt_coeficiente t "
+        "JOIN logistica.piso_antt_versao v "
+        "ON v.codigo_versao = t.codigo_versao AND v.vigente"
+    ),
+    "piso_antt_mapeamento": (
+        "SELECT coalesce(json_agg(row_to_json(t) "
+        "ORDER BY codigo_segmento), '[]') "
+        "FROM logistica.segmento_piso_antt t"
     ),
 }
 

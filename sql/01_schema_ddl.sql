@@ -80,13 +80,12 @@ $$;
 -- O modelo nao fixa um unico tipo de transporte: cada segmento carrega
 -- seus parametros (unidade predominante, fator de cubagem, margem
 -- minima, metas OTIF/OTD, tolerancias, aliquotas, tarifa minima e
--- coeficientes de referencia do piso minimo). Alterar o comportamento
+-- tipo de carga oficial padrao do piso minimo). Alterar o comportamento
 -- de um segmento e um UPDATE nesta tabela, nao uma mudanca de codigo.
--- Os valores do seed sao ILUSTRATIVOS: ajuste a sua operacao/tabela.
--- Em especial, piso_coef_deslocamento_km_eixo e piso_custo_carga_descarga
--- sao coeficientes CONFIGURAVEIS de referencia (estrutura inspirada na
--- formula distancia x CCD + CC do piso minimo de frete): nao sao a
--- tabela oficial vigente da ANTT e devem ser atualizados pelo usuario.
+-- Os parametros comerciais do seed sao ILUSTRATIVOS. Ja os coeficientes
+-- do piso minimo sao os OFICIAIS da ANTT (Resolucao 5.867/2020,
+-- Anexo II, Portaria SUROC 22/2026, em vigor desde 30/09/2026), nas
+-- tabelas piso_antt_* abaixo, versionados com fonte e vigencia.
 -- ---------------------------------------------------------------------
 CREATE TABLE logistica.segmento (
     codigo_segmento               VARCHAR(40) PRIMARY KEY,
@@ -104,11 +103,6 @@ CREATE TABLE logistica.segmento (
     -- Tarifa minima na unidade predominante (kg = R$/ton-km;
     -- m3 = R$/m3-km; litros = R$/litro-km; unidades = R$/unidade-km)
     tarifa_minima_por_unidade_km  NUMERIC(14, 6) NOT NULL DEFAULT 0,
-    -- Referencia configuravel de piso minimo (ver nota acima):
-    -- piso = distancia_km * piso_coef_deslocamento_km_eixo * eixos
-    --        + piso_custo_carga_descarga
-    piso_coef_deslocamento_km_eixo NUMERIC(10, 4) NOT NULL DEFAULT 0,
-    piso_custo_carga_descarga      NUMERIC(12, 2) NOT NULL DEFAULT 0,
     ativo                         BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT ck_segmento_unidade
         CHECK (unidade_predominante IN ('kg', 'm3', 'litros', 'unidades')),
@@ -123,10 +117,8 @@ CREATE TABLE logistica.segmento (
     CONSTRAINT ck_segmento_aliquotas
         CHECK (aliquota_ad_valorem >= 0 AND aliquota_ad_valorem < 1
                AND aliquota_gris >= 0 AND aliquota_gris < 1),
-    CONSTRAINT ck_segmento_tarifa_piso
-        CHECK (tarifa_minima_por_unidade_km >= 0
-               AND piso_coef_deslocamento_km_eixo >= 0
-               AND piso_custo_carga_descarga >= 0)
+    CONSTRAINT ck_segmento_tarifa_minima
+        CHECK (tarifa_minima_por_unidade_km >= 0)
 );
 
 CREATE TABLE logistica.tipo_veiculo_ref (
@@ -151,10 +143,64 @@ CREATE TABLE logistica.tipo_operacao (
 );
 
 -- ---------------------------------------------------------------------
+-- Piso minimo de frete ANTT (PNPM-TRC), coeficientes OFICIAIS
+-- versionados. Fonte da versao do seed: Resolucao ANTT 5.867/2020,
+-- Anexo II, Portaria SUROC 22/2026, em vigor desde 30/09/2026.
+-- Formula: piso = distancia_km x CCD + CC; retorno vazio
+-- obrigatorio = 0,92 x distancia_retorno_km x CCD; pedagio fora do
+-- piso, acrescido como repasse. Tabelas A/B/C/D por contratacao e
+-- alto desempenho. Celula em branco na portaria nao vira linha aqui:
+-- combinacao sem coeficiente retorna piso NULL, nunca interpolado.
+-- Para atualizar: insira nova versao + coeficientes e marque-a como
+-- vigente (apenas uma vigente por vez, indice parcial abaixo).
+-- ---------------------------------------------------------------------
+CREATE TABLE logistica.piso_antt_versao (
+    codigo_versao       VARCHAR(40) PRIMARY KEY,
+    resolucao           VARCHAR(120) NOT NULL,
+    portaria            VARCHAR(120) NOT NULL,
+    vigencia_inicio     DATE NOT NULL,
+    vigencia_fim        DATE,
+    diesel_referencia   NUMERIC(8, 2),
+    fonte_url           TEXT NOT NULL,
+    vigente             BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT ck_piso_versao_vigencia
+        CHECK (vigencia_fim IS NULL OR vigencia_fim >= vigencia_inicio)
+);
+CREATE UNIQUE INDEX uq_piso_antt_versao_vigente
+    ON logistica.piso_antt_versao (vigente) WHERE vigente;
+
+CREATE TABLE logistica.piso_antt_coeficiente (
+    codigo_versao VARCHAR(40) NOT NULL
+        REFERENCES logistica.piso_antt_versao (codigo_versao)
+        ON DELETE RESTRICT,
+    tabela        CHAR(1) NOT NULL,
+    tipo_carga    VARCHAR(50) NOT NULL,
+    nome_tipo_carga VARCHAR(80) NOT NULL,
+    eixos         INTEGER NOT NULL,
+    ccd           NUMERIC(10, 4) NOT NULL,
+    cc            NUMERIC(12, 2) NOT NULL,
+    PRIMARY KEY (codigo_versao, tabela, tipo_carga, eixos),
+    CONSTRAINT ck_piso_coef_tabela CHECK (tabela IN ('A', 'B', 'C', 'D')),
+    CONSTRAINT ck_piso_coef_eixos CHECK (eixos IN (2, 3, 4, 5, 6, 7, 9)),
+    CONSTRAINT ck_piso_coef_valores CHECK (ccd > 0 AND cc > 0)
+);
+
+-- Mapeamento segmento -> tipo de carga oficial padrao. tipo_carga
+-- NULL = sem correspondencia direta / fora do ambito padrao da
+-- PNPM-TRC (fracionado, last mile, frota propria, TAC-agregado):
+-- sem piso automatico, salvo tipo informado na viagem.
+CREATE TABLE logistica.segmento_piso_antt (
+    codigo_segmento VARCHAR(40) PRIMARY KEY
+        REFERENCES logistica.segmento (codigo_segmento) ON DELETE RESTRICT,
+    tipo_carga      VARCHAR(50),
+    observacao      VARCHAR(300) NOT NULL
+);
+
+-- ---------------------------------------------------------------------
 -- 1. Veiculos (frota propria, TAC/agregado e terceiros)
 -- tipo_veiculo (texto livre) e mantido por compatibilidade; o tipo
 -- parametrizavel e codigo_tipo_veiculo (FK para tipo_veiculo_ref),
--- de onde vem o numero de eixos usado em pedagio e piso de referencia.
+-- de onde vem o numero de eixos usado em pedagio e no piso ANTT.
 -- ---------------------------------------------------------------------
 CREATE TABLE logistica.veiculo (
     id_veiculo             INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
@@ -280,6 +326,13 @@ CREATE TABLE logistica.viagem (
     codigo_tipo_operacao    VARCHAR(30) NOT NULL DEFAULT 'lotacao'
         REFERENCES logistica.tipo_operacao (codigo_tipo_operacao)
         ON DELETE RESTRICT,
+    -- Piso ANTT: tabela de contratacao (A/B/C/D), tipo de carga
+    -- oficial (NULL = usa o mapeamento padrao do segmento) e retorno
+    -- vazio obrigatorio com a distancia fixada em contrato.
+    tabela_piso_antt        CHAR(1) NOT NULL DEFAULT 'A',
+    tipo_carga_antt         VARCHAR(50),
+    distancia_retorno_vazio_km NUMERIC(10, 2) NOT NULL DEFAULT 0,
+    retorno_vazio_obrigatorio  BOOLEAN NOT NULL DEFAULT FALSE,
     peso_transportado_kg    NUMERIC(10, 2) NOT NULL,
     cubagem_transportada_m3 NUMERIC(10, 2) NOT NULL,
     -- Quantidade na unidade predominante do segmento (litros em
@@ -296,6 +349,12 @@ CREATE TABLE logistica.viagem (
     status_entrega          VARCHAR(20) NOT NULL DEFAULT 'Em Trânsito',
     avaria_ou_falta         BOOLEAN NOT NULL DEFAULT FALSE,
     created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT ck_viagem_tabela_piso_antt
+        CHECK (tabela_piso_antt IN ('A', 'B', 'C', 'D')),
+    CONSTRAINT ck_viagem_retorno_vazio
+        CHECK (distancia_retorno_vazio_km >= 0
+               AND (NOT retorno_vazio_obrigatorio
+                    OR distancia_retorno_vazio_km > 0)),
     CONSTRAINT ck_viagem_peso
         CHECK (peso_transportado_kg >= 0),
     CONSTRAINT ck_viagem_cubagem
