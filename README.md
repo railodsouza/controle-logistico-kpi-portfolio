@@ -94,7 +94,7 @@ python3 -m unittest discover -s tests -v      # testes do motor
 
 ## CI
 
-`.github/workflows/ci.yml` roda os testes Python, o exemplo executável e sobe um PostgreSQL de serviço para aplicar `sql/01` a `sql/03`, consultar as duas views e conferir as regras do seed (em trânsito com flags `NULL`, VUC com load factor 100%, resumo com OTD 75% e OTIF 50%).
+O workflow de CI (`.github/workflows/ci.yml`, pronto para ativar assim que a permissão de workflows do GitHub App for concedida) roda os testes Python, o exemplo executável e sobe um PostgreSQL de serviço para aplicar `sql/01` a `sql/03`, consultar as duas views e conferir as regras do seed (em trânsito com flags `NULL`, VUC com load factor 100%, resumo com OTD 75% e OTIF 50%).
 
 ## Limitações e LGPD
 
