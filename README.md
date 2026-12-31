@@ -11,9 +11,9 @@ Portfólio de **controladoria logística, governança de SLA e precificação de
 
 Abas do dashboard, cada uma com endereço próprio:
 
-- [Visão geral](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#visao-geral) - KPIs do período e resumo mensal
-- [Por segmento](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#segmentos) - OTIF/OTD contra a meta e tabela dos 12 segmentos
-- [Simulador de operação](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#simulador) - origem, destino, pedágio, piso ANTT, ICMS e total
+- [Visão geral](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#visao-geral) - KPIs do período, comparativo mês atual contra mês anterior com semáforo e resumo mensal
+- [Por segmento](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#segmentos) - OTIF/OTD contra a meta, comparativo por segmento (mês contra mês e realizado contra meta, em pp) e tabela dos 12 segmentos
+- [Simulador de operação](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#simulador) - cotação completa em um clique (origem, destino, pedágio, piso ANTT, ICMS, total e margem) com exportação em CSV e impressão/PDF
 - [Tabela ANTT](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#tabela-antt) - coeficientes vigentes, fonte, vigência e mapeamento de segmentos
 - [Metodologia](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#metodologia) - fórmulas, premissas e limites
 
@@ -57,7 +57,7 @@ Tipos de veículo parametrizáveis (`logistica.tipo_veiculo_ref`, com eixos e ca
    - Tarifa mínima do segmento e comparação com o **piso mínimo oficial da ANTT** (`python/piso_antt.py`, coeficientes versionados da Resolução ANTT nº 6.097/2026; ver abaixo).
    - Trava comercial por **margem mínima de contribuição do segmento** (ex.: 15% carga geral, 20% carga perigosa): abaixo disso o status é `BLOQUEADO`. Não é break-even - break-even seria margem de 0%.
 4. **Dashboard (`docs/`)** - HTML/CSS/JS puro, sem dependência paga
-   - `docs/index.html`: dashboard em abas acessíveis com endereço próprio por hash - visão geral (KPIs do período e resumo mensal), por segmento (gráficos de OTIF/OTD contra a meta e tabela completa de KPIs dos 12 segmentos), simulador de operação (origem, destino, pedágio, piso mínimo oficial da ANTT por tabela, tipo de carga, eixos e retorno vazio, ICMS e total), tabela ANTT (coeficientes vigentes, fonte, vigência e mapeamento de segmentos) e metodologia (fórmulas, premissas e limites).
+   - `docs/index.html`: dashboard em abas acessíveis com endereço próprio por hash - visão geral (KPIs do período, comparativo do mês atual contra o mês anterior com variação em pontos percentuais e semáforo, e resumo mensal), por segmento (gráficos de OTIF/OTD contra a meta, tabela completa de KPIs dos 12 segmentos e comparativo por segmento mês contra mês e realizado contra a meta), simulador de operação com **cotação completa em um clique** (origem, destino, UFs, segmento, eixos e carga fecham distância, pedágio com modo declarado, piso mínimo oficial da ANTT vigente, vale-pedágio, frete, ICMS, total ao cliente e margem; folha da cotação exportável em CSV e imprimível em PDF pelo navegador), tabela ANTT (coeficientes vigentes, fonte, vigência e mapeamento de segmentos) e metodologia (fórmulas, regras do semáforo, premissas e limites).
    - Dados embutidos em JSON gerado das views (`scripts/exportar_kpis_json.py`, também em `docs/dados.json`); `docs/painel-kpis.svg` é o painel resumido acima.
 
 ```mermaid
@@ -140,11 +140,16 @@ controle-logistico-kpi-portfolio/
 │   └── torre_controle.gs         # onEdit + torre de controle preventiva
 ├── python/
 │   ├── piso_antt.py              # coeficientes oficiais ANTT versionados
-│   └── precificacao_frete.py     # motor de precificacao (Decimal, segmentos)
+│   ├── precificacao_frete.py     # motor de precificacao (Decimal, segmentos)
+│   ├── pedagio.py                # provedores: manual, proxy e Simples API
+│   ├── operacao.py               # conta fechada: pedagio, piso, ICMS, total
+│   └── comparativo.py            # periodo/meta: variacao em pp e semaforo
 └── tests/
     ├── test_precificacao.py      # testes historicos do motor
     ├── test_segmentos.py         # segmento, unidades, pedagio/eixo, piso
-    └── test_piso_antt.py         # tabelas oficiais, retorno vazio, lacunas
+    ├── test_piso_antt.py         # tabelas oficiais, retorno vazio, lacunas
+    ├── test_pedagio_operacao.py  # pedagio, ICMS e operacao completa
+    └── test_comparativo.py       # semaforo, pp e comparativo do seed
 ```
 
 ## Regras de negócio e fórmulas
@@ -231,7 +236,7 @@ DATABASE_URL=postgresql://usuario:senha@localhost:5432/scl \
 
 ```bash
 python3 python/precificacao_frete.py          # exemplo executavel (APROVADO)
-python3 -m unittest discover -s tests -v      # 62 testes do motor e do piso ANTT
+python3 -m unittest discover -s tests -v      # 93 testes (motor, piso ANTT, pedagio/ICMS, comparativo)
 ```
 
 ### Dashboard
@@ -261,9 +266,43 @@ praças como fallback sem chave. CalcularPedagio e Extratta seguem o
 mesmo padrão de chave/plano e entram pelo proxy. Avaliação completa
 e exemplo de proxy mínimo em [docs/proxy-pedagio.md](docs/proxy-pedagio.md).
 
-O dashboard é estático e não guarda chave: o simulador aceita origem,
-destino e a URL opcional do seu proxy; sem proxy, usa distância e
-praças informadas, deixando o modo claro na tela.
+O dashboard é estático e não guarda chave. Na aba Simulador, o botão
+**Cotar agora** fecha a cotação completa em um clique a partir de
+origem, destino, UFs, segmento, eixos e carga: com a URL do seu proxy
+configurada, busca distância e praças nele (modo proxy); sem proxy,
+usa o modo manual estruturado - praças detalhadas linha a linha
+(`Nome; tarifa` ou `Nome; tarifa/eixo`) quando informadas, senão
+pedágio por eixo x praças. O modo usado fica declarado na tela e na
+folha da cotação; se o proxy falhar, a cotação fecha no manual e a
+folha registra a falha. A folha fechada exporta em **CSV** (ponto e
+vírgula, decimal com vírgula, abre no Excel em português) e imprime
+em **PDF** pelo navegador com folha de impressão própria. Alterar um
+campo depois de cotar invalida a exportação até cotar de novo.
+
+## Comparativo de período e meta
+
+A visão geral compara o **mês atual contra o mês anterior** (OTIF,
+OTD, load factor, margem, custo/km, receita e entregues) e a aba por
+segmento compara cada segmento mês contra mês e o **realizado contra
+a meta**, tudo calculado dos dados existentes das views
+(`vw_kpi_resumo_periodo`, `vw_kpi_segmento_mes` e `vw_kpi_segmento`)
+sobre o seed fictício declarado, sem número inventado. Regras
+(testadas em `python/comparativo.py` e refletidas no dashboard):
+
+- **Mês comparável** tem pelo menos 30 viagens entregues. O mês
+  atual é o último mês comparável e o anterior é o comparável
+  imediatamente antes dele. No seed, nov/2026 tem só os 4 cenários de
+  validação e fica fora: o comparativo é **out/2026 contra
+  set/2026** (OTIF +2,82 pp, OTD -0,32 pp, margem -0,68 pp).
+- **Variação em pontos percentuais (pp)** = atual - anterior, para
+  indicador já em percentual. Receita varia em % e custo/km em
+  R$/km, rotulados como tais.
+- **Semáforo contra a meta** (realizado - meta, em pp): verde na
+  meta ou acima, amarelo até 5 pp abaixo, vermelho mais de 5 pp
+  abaixo.
+- **Semáforo de variação**: verde se melhorou ou manteve, amarelo se
+  a queda foi de até 2 pp, vermelho se caiu mais. Custo/km
+  (menor-melhor), receita e entregues não têm faixa amarela.
 
 `python/operacao.py` fecha a conta: distância, piso ANTT, pedágio
 detalhado, vale-pedágio, frete, **ICMS parametrizável** (interna x
@@ -308,7 +347,7 @@ por segmento contra a meta.
 
 **Resultado.** Um recorte executável e testado dessas regras: schema,
 seed de 90 dias simulados em 12 segmentos e views rodam de ponta a
-ponta no CI, com 62 testes do motor de precificação e do piso oficial da ANTT. Os dados do
+ponta no CI, com 93 testes do motor de precificação, do piso oficial da ANTT, do pedágio/ICMS e do comparativo de período e meta. Os dados do
 repositório são fictícios e servem para demonstrar o cálculo, não são
 resultados de uma operação real. O painel no topo e o dashboard mostram
 a saída real das views sobre esse seed.

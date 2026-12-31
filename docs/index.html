@@ -74,6 +74,47 @@
   .painel{display:grid;gap:22px}
   .painel[hidden]{display:none}
   .filtro-antt{max-width:420px;margin:16px 0}
+  .critico{color:var(--vermelho);font-weight:700}
+  .semaforo{display:inline-block;width:12px;height:12px;border-radius:50%;
+            margin-right:6px;vertical-align:-1px;border:1px solid #0006}
+  .semaforo.verde{background:var(--teal)}
+  .semaforo.amarelo{background:var(--ambar)}
+  .semaforo.vermelho{background:var(--vermelho)}
+  .acoes-cotacao{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}
+  .botao{min-height:48px;padding:12px 20px;border-radius:12px;
+         border:1px solid var(--borda);background:var(--card2);
+         color:var(--texto);font:inherit;font-size:15px;font-weight:700;
+         cursor:pointer}
+  .botao.primario{background:var(--teal);color:#06231f;border-color:var(--teal)}
+  .botao:disabled{opacity:.45;cursor:not-allowed}
+  .botao:focus-visible{outline:3px solid var(--ambar);outline-offset:2px}
+  .modo-pedagio{display:inline-block;margin:10px 0 0;padding:8px 14px;
+                border:1px solid var(--teal);border-radius:999px;
+                font-weight:700;font-size:14px}
+  .erro-cotacao{color:var(--vermelho);font-weight:700}
+  textarea{background:#0a1521;color:var(--texto);border:1px solid var(--borda);
+           border-radius:9px;padding:10px;font-size:15px;width:100%;
+           font-family:inherit}
+  .campo-largo{grid-column:1/-1}
+  .folha-cotacao{margin-top:22px;background:var(--card2);
+                 border:1px solid var(--borda);border-radius:14px;
+                 padding:20px}
+  .folha-cotacao h3{margin-top:0}
+  .folha-cotacao td:first-child{color:var(--muted);font-weight:600}
+  @media print{
+    body{background:#fff;color:#000}
+    header,.abas,.rodape{display:none!important}
+    main{padding:0}
+    #painel-simulador section{background:#fff;border:none;padding:0}
+    #painel-simulador section>*:not(.folha-cotacao){display:none!important}
+    .folha-cotacao{background:#fff;border:1px solid #999;color:#000;
+                   margin:0}
+    .folha-cotacao td,.folha-cotacao th{border-bottom:1px solid #ccc;
+                                        color:#000}
+    .folha-cotacao td:first-child{color:#333}
+    .folha-cotacao .sub{color:#333}
+    .folha-cotacao a{color:#000}
+  }
   td.esquerda,th.esquerda{text-align:left}
   @media (max-width:720px){
     .barra-linha{grid-template-columns:130px 1fr 105px;font-size:12px}
@@ -121,6 +162,13 @@
     <div class="cards" id="cards"></div>
 
     <section>
+      <h2 id="titulo-comparativo-periodo">Comparativo de período:
+      mês atual contra mês anterior</h2>
+      <div class="rolagem"><table id="tabela-comparativo-periodo"></table></div>
+      <p class="sub" id="nota-comparativo-periodo"></p>
+    </section>
+
+    <section>
       <h2>Resumo mensal</h2>
       <div class="rolagem"><table id="tabela-meses"></table></div>
     </section>
@@ -154,6 +202,13 @@
     <a href="https://calculadorafrete.antt.gov.br/">calculadora oficial
     da ANTT</a> antes de contratar: os coeficientes mudam por portaria.</p>
   </section>
+
+  <section>
+    <h2 id="titulo-comparativo-segmentos">Comparativo por segmento:
+    mês atual contra mês anterior e realizado contra a meta</h2>
+    <div class="rolagem"><table id="tabela-comparativo-segmentos"></table></div>
+    <p class="sub" id="nota-comparativo-segmentos"></p>
+  </section>
   </div>
 
   <div class="painel" role="tabpanel" id="painel-simulador"
@@ -173,11 +228,16 @@
     sem tipo informado vale o mapeamento do segmento. Confira a
     <a href="https://calculadorafrete.antt.gov.br/">calculadora oficial
     da ANTT</a> antes de contratar, pois os coeficientes mudam por
-    portaria. Informe origem e destino e, se tiver um proxy próprio
-    de pedágio (ver <code>docs/proxy-pedagio.md</code>), a URL dele:
-    a página busca distância e praças e fecha frete, pedágio,
-    vale-pedágio, ICMS e total. Sem proxy, vale o modo manual por
-    distância e praças. Nenhuma chave fica nesta página pública.</p>
+    portaria. Preencha origem, destino, UFs, segmento, eixos e carga
+    e clique em <strong>Cotar agora</strong>: um clique fecha
+    distância, pedágio, piso ANTT vigente, vale-pedágio, frete, ICMS,
+    total ao cliente e margem, com o modo de pedágio declarado na
+    tela e na folha da cotação. Se tiver um proxy próprio de pedágio
+    (ver <code>docs/proxy-pedagio.md</code>), informe a URL dele e a
+    página busca distância e praças nele; sem proxy, vale o modo
+    manual estruturado (praças detalhadas ou pedágio por eixo x
+    praças). A cotação fechada exporta em CSV e imprime em PDF pelo
+    navegador. Nenhuma chave fica nesta página pública.</p>
     <form class="grade-form" id="simulador">
       <label>Origem (Cidade/UF)
         <input id="f-origem" type="text" value="Goiânia/GO">
@@ -186,17 +246,32 @@
         <input id="f-destino" type="text" value="São Paulo/SP">
       </label>
       <label>UF de origem
-        <input id="f-uf-origem" type="text" maxlength="2" value="GO">
+        <input id="f-uf-origem" type="text" maxlength="2" value="GO"
+               list="lista-ufs" autocomplete="off">
       </label>
       <label>UF de destino
-        <input id="f-uf-destino" type="text" maxlength="2" value="SP">
+        <input id="f-uf-destino" type="text" maxlength="2" value="SP"
+               list="lista-ufs" autocomplete="off">
       </label>
+      <datalist id="lista-ufs">
+        <option value="AC"></option><option value="AL"></option>
+        <option value="AP"></option><option value="AM"></option>
+        <option value="BA"></option><option value="CE"></option>
+        <option value="DF"></option><option value="ES"></option>
+        <option value="GO"></option><option value="MA"></option>
+        <option value="MT"></option><option value="MS"></option>
+        <option value="MG"></option><option value="PA"></option>
+        <option value="PB"></option><option value="PR"></option>
+        <option value="PE"></option><option value="PI"></option>
+        <option value="RJ"></option><option value="RN"></option>
+        <option value="RS"></option><option value="RO"></option>
+        <option value="RR"></option><option value="SC"></option>
+        <option value="SP"></option><option value="SE"></option>
+        <option value="TO"></option>
+      </datalist>
       <label>Endpoint do seu proxy de pedágio (opcional)
         <input id="f-proxy-pedagio" type="url"
                placeholder="https://seu-proxy.exemplo/pedagio">
-      </label>
-      <label>Pedágio online por origem/destino
-        <button type="button" id="btn-pedagio-online">Consultar pedágio</button>
       </label>
       <label>Segmento
         <select id="f-segmento"></select>
@@ -234,6 +309,12 @@
       <label>Praças de pedágio
         <input id="f-pracas" type="number" min="0" step="1" required>
       </label>
+      <label class="campo-largo">Praças manuais detalhadas (opcional,
+        modo manual estruturado; uma por linha: Nome; tarifa total da
+        praça, ou Nome; tarifa/eixo)
+        <textarea id="f-pracas-manuais" rows="3"
+          placeholder="Praça BR-153 km 100; 52,80&#10;Pórtico free flow; 9,50/eixo"></textarea>
+      </label>
       <label>ICMS interno (%)
         <input id="f-icms-interno" type="number" min="0" max="99" step="any" value="17">
       </label>
@@ -270,8 +351,24 @@
         </select>
       </label>
     </form>
+    <div class="acoes-cotacao">
+      <button type="button" class="botao primario" id="btn-cotar">
+        Cotar agora (um clique)</button>
+      <button type="button" class="botao" id="btn-exportar-csv" disabled>
+        Exportar cotação em CSV</button>
+      <button type="button" class="botao" id="btn-imprimir" disabled>
+        Imprimir / salvar em PDF</button>
+    </div>
+    <p><span class="modo-pedagio" id="modo-pedagio" aria-live="polite">
+      Modo de pedágio: manual</span></p>
+    <p class="erro-cotacao" id="erro-cotacao" role="alert"></p>
     <div class="cards resultado" id="resultado"></div>
     <p class="sub" id="detalhe-resultado"></p>
+    <div class="folha-cotacao" id="folha-cotacao" hidden>
+      <h3 id="titulo-folha-cotacao">Folha da cotação</h3>
+      <div class="rolagem"><table id="tabela-cotacao"></table></div>
+      <p class="sub" id="nota-folha-cotacao"></p>
+    </div>
   </section>
   </div>
 
@@ -371,6 +468,48 @@
       líquida de repasses; o status é APROVADO quando a margem atinge a
       margem mínima do segmento e BLOQUEADO abaixo dela.</li>
     </ul>
+    <h3>Comparativo de período e meta (semáforo)</h3>
+    <ul>
+      <li><strong>Mês comparável</strong> é o mês com pelo menos 30
+      viagens entregues nos dados. O mês atual do comparativo é o
+      último mês comparável e o mês anterior é o comparável
+      imediatamente antes dele. No seed fictício, nov/2026 tem só os
+      4 cenários de validação e fica fora do comparativo (continua no
+      resumo mensal): o comparativo é out/2026 contra set/2026,
+      calculado dos dados existentes, sem número inventado.</li>
+      <li><strong>Variação em pontos percentuais (pp)</strong> =
+      valor atual - valor anterior, para indicadores já em percentual
+      (OTIF, OTD, load factor e margem). Não é variação percentual
+      relativa. Receita varia em % e custo/km em R$/km, rotulados
+      como tais.</li>
+      <li><strong>Semáforo contra a meta</strong> (realizado - meta,
+      em pp): verde se realizado maior ou igual à meta; amarelo se
+      até 5 pp abaixo da meta; vermelho se mais de 5 pp abaixo.</li>
+      <li><strong>Semáforo de variação no período</strong> (atual -
+      anterior, em pp, indicador em que maior é melhor): verde se a
+      variação é maior ou igual a zero; amarelo se a queda é de até
+      2 pp; vermelho se a queda é maior que 2 pp. Custo/km
+      (menor-melhor), receita e entregues não têm faixa amarela:
+      qualquer piora é vermelho. As
+      mesmas regras estão testadas em
+      <code>python/comparativo.py</code>.</li>
+    </ul>
+    <h3>Cotação completa em um clique</h3>
+    <ul>
+      <li>O botão <strong>Cotar agora</strong> fecha a conta inteira:
+      com proxy configurado, busca distância e praças nele (modo
+      proxy, declarado na tela); sem proxy, usa o modo manual
+      estruturado - praças detalhadas linha a linha quando
+      informadas, senão pedágio por eixo x praças - também declarado.
+      Se o proxy falhar, a cotação fecha no manual e a folha registra
+      a falha. Nenhuma chave fica nesta página pública.</li>
+      <li>A folha da cotação fechada exporta em <strong>CSV</strong>
+      (separador ponto e vírgula, decimal com vírgula, abre no Excel
+      em português) e imprime em <strong>PDF</strong> pelo navegador
+      com folha de impressão própria (só a cotação sai no papel).
+      Alterar qualquer campo depois de cotar invalida a exportação
+      até clicar em Cotar agora de novo.</li>
+    </ul>
     <h3>Premissas</h3>
     <ul>
       <li>Os números vêm das views SQL (<code>vw_kpi_segmento</code> e
@@ -430,6 +569,11 @@ const fmtNum = (v, casas = 2) => v === null || v === undefined ? "-" :
                                      maximumFractionDigits: casas});
 const fmtBRL = v => v === null || v === undefined ? "-" :
   Number(v).toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+const fmtPP = v => v === null || v === undefined ? "-" :
+  (Number(v) > 0 ? "+" : "") + fmtNum(v, 2) + " pp";
+const esc = v => String(v ?? "").replace(/[&<>"']/g,
+  c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;",
+         "'": "&#39;"}[c]));
 
 // ---------- Cards gerais (ponderados pelas viagens entregues) ----------
 (function cards() {
@@ -520,6 +664,190 @@ grafico("grafico-otd", "otd_percentual", "meta_otd_pct");
   document.getElementById("tabela-segmentos").innerHTML =
     "<thead><tr>" + cab.map(c => `<th>${c}</th>`).join("") +
     "</tr></thead><tbody>" + linhas + "</tbody>";
+})();
+
+// ---------- Comparativo de periodo e meta ----------
+// Mesmas regras testadas em python/comparativo.py: mes comparavel
+// tem pelo menos 30 entregas; variacao em pontos percentuais;
+// semaforo vs meta verde >= meta, amarelo ate 5 pp abaixo,
+// vermelho alem disso; semaforo de variacao verde >= 0 pp,
+// amarelo queda de ate 2 pp, vermelho queda maior (custo/km e
+// menor-melhor, sem faixa amarela).
+const MIN_ENTREGAS_MES_COMPARAVEL = 30;
+const TOLERANCIA_META_PP = 5;
+const TOLERANCIA_VARIACAO_PP = 2;
+const MESES_ROTULO = ["jan", "fev", "mar", "abr", "mai", "jun",
+                      "jul", "ago", "set", "out", "nov", "dez"];
+const rotuloMes = mes => {
+  const [ano, m] = String(mes).slice(0, 7).split("-");
+  return MESES_ROTULO[Number(m) - 1] + "/" + ano;
+};
+const variacaoPP = (atual, anterior) =>
+  atual === null || atual === undefined ||
+  anterior === null || anterior === undefined
+    ? null : Number(atual) - Number(anterior);
+function semaforoVsMeta(realizado, meta) {
+  const diferenca = variacaoPP(realizado, meta);
+  if (diferenca === null) return null;
+  if (diferenca >= 0) return "verde";
+  return diferenca >= -TOLERANCIA_META_PP ? "amarelo" : "vermelho";
+}
+function semaforoVariacao(atual, anterior, maiorMelhor = true,
+                          tolerancia = TOLERANCIA_VARIACAO_PP) {
+  let variacao = variacaoPP(atual, anterior);
+  if (variacao === null) return null;
+  if (!maiorMelhor) variacao = -variacao;
+  if (variacao >= 0) return "verde";
+  return variacao >= -tolerancia ? "amarelo" : "vermelho";
+}
+const celulaSemaforo = cor => cor === null ? "-"
+  : `<span class="semaforo ${cor}" aria-hidden="true"></span>${cor}`;
+const classePP = v => v === null ? "" : v >= 0 ? "ok" : "alerta";
+
+function mesesComparaveis() {
+  const meses = [...(DADOS.resumo_periodo || [])]
+    .sort((a, b) => a.mes.localeCompare(b.mes));
+  const comparaveis = meses.filter(
+    m => (m.viagens_entregues || 0) >= MIN_ENTREGAS_MES_COMPARAVEL);
+  const excluidos = meses.filter(m => !comparaveis.includes(m));
+  return {atual: comparaveis[comparaveis.length - 1] || null,
+          anterior: comparaveis[comparaveis.length - 2] || null,
+          excluidos};
+}
+
+(function comparativoPeriodo() {
+  const {atual, anterior, excluidos} = mesesComparaveis();
+  const nota = document.getElementById("nota-comparativo-periodo");
+  if (!atual || !anterior) {
+    nota.textContent = "Sem dois meses comparáveis nos dados: " +
+      "nenhum comparativo é inventado.";
+    return;
+  }
+  document.getElementById("titulo-comparativo-periodo").textContent =
+    `Comparativo de período: ${rotuloMes(atual.mes)} (mês atual) ` +
+    `contra ${rotuloMes(anterior.mes)} (mês anterior)`;
+  const indicadores = [
+    ["OTIF", "otif_percentual", v => fmtPct(v), "pp", true,
+     TOLERANCIA_VARIACAO_PP],
+    ["OTD", "otd_percentual", v => fmtPct(v), "pp", true,
+     TOLERANCIA_VARIACAO_PP],
+    ["Load factor médio", "load_factor_medio_percentual",
+     v => fmtPct(v), "pp", true, TOLERANCIA_VARIACAO_PP],
+    ["Margem média", "margem_media_pct", v => fmtPct(v), "pp", true,
+     TOLERANCIA_VARIACAO_PP],
+    ["Custo/km médio", "custo_por_km_medio", v => fmtBRL(v),
+     "reais_km", false, 0],
+    ["Receita de frete", "receita_frete_total", v => fmtBRL(v),
+     "pct", true, 0],
+    ["Viagens entregues", "viagens_entregues",
+     v => Number(v).toLocaleString("pt-BR"), "unidades", true, 0],
+  ];
+  const linhas = indicadores.map(
+    ([rotulo, campo, fmt, tipo, maiorMelhor, tolerancia]) => {
+      const va = atual[campo], vb = anterior[campo];
+      let variacao, textoVariacao;
+      if (tipo === "pp") {
+        variacao = variacaoPP(va, vb);
+        textoVariacao = fmtPP(variacao);
+      } else if (tipo === "pct") {
+        variacao = va === null || vb === null || !vb ? null
+          : (va - vb) / vb * 100;
+        textoVariacao = variacao === null ? "-"
+          : (variacao > 0 ? "+" : "") + fmtNum(variacao, 1) + "%";
+      } else if (tipo === "reais_km") {
+        variacao = variacaoPP(va, vb);
+        textoVariacao = variacao === null ? "-"
+          : (variacao > 0 ? "+" : "-") +
+            fmtBRL(Math.abs(variacao)) + "/km";
+      } else {
+        variacao = variacaoPP(va, vb);
+        textoVariacao = variacao === null ? "-"
+          : (variacao > 0 ? "+" : "") + fmtNum(variacao, 0);
+      }
+      const cor = semaforoVariacao(va, vb, maiorMelhor, tolerancia);
+      return `<tr><td>${rotulo}</td><td>${fmt(va)}</td>
+        <td>${fmt(vb)}</td>
+        <td class="${classePP(maiorMelhor ? variacao : -variacao)}">
+          ${textoVariacao}</td>
+        <td>${celulaSemaforo(cor)}</td></tr>`;
+    }).join("");
+  document.getElementById("tabela-comparativo-periodo").innerHTML =
+    `<thead><tr><th>Indicador</th><th>${rotuloMes(atual.mes)}</th>` +
+    `<th>${rotuloMes(anterior.mes)}</th><th>Variação</th>` +
+    `<th>Semáforo</th></tr></thead><tbody>${linhas}</tbody>`;
+  nota.textContent =
+    "Variação de indicador percentual em pontos percentuais (pp); " +
+    "receita em %, custo/km em R$/km e entregues em unidades. " +
+    "Semáforo de variação: verde se melhorou ou manteve, amarelo " +
+    "se a queda foi de até 2 pp, vermelho se caiu mais (custo/km, " +
+    "receita e entregues não têm faixa amarela: qualquer piora é " +
+    "vermelho). Mês comparável tem pelo menos " +
+    MIN_ENTREGAS_MES_COMPARAVEL + " entregas" +
+    (excluidos.length
+      ? "; fora do comparativo: " + excluidos.map(
+          m => `${rotuloMes(m.mes)} (${m.viagens_entregues} ` +
+               "entregues, cenários de validação do seed fictício)")
+          .join(", ") + "."
+      : ".") +
+    " Calculado dos dados existentes do seed fictício declarado.";
+})();
+
+(function comparativoSegmentos() {
+  const {atual, anterior} = mesesComparaveis();
+  const nota = document.getElementById("nota-comparativo-segmentos");
+  if (!atual || !anterior) {
+    nota.textContent = "Sem dois meses comparáveis nos dados.";
+    return;
+  }
+  document.getElementById("titulo-comparativo-segmentos").textContent =
+    `Comparativo por segmento: ${rotuloMes(atual.mes)} contra ` +
+    `${rotuloMes(anterior.mes)} e realizado contra a meta`;
+  const porSegmentoMes = {};
+  (DADOS.segmento_mes || []).forEach(
+    l => porSegmentoMes[l.codigo_segmento + "|" + l.mes] = l);
+  const linhas = (DADOS.segmentos || []).map(seg => {
+    const a = porSegmentoMes[seg.codigo_segmento + "|" + atual.mes]
+      || {};
+    const b = porSegmentoMes[seg.codigo_segmento + "|" + anterior.mes]
+      || {};
+    const dOtif = variacaoPP(a.otif_percentual, b.otif_percentual);
+    const vsMeta = variacaoPP(a.otif_percentual, seg.meta_otif_pct);
+    const dOtd = variacaoPP(a.otd_percentual, b.otd_percentual);
+    const dMargem = variacaoPP(a.margem_media_pct, b.margem_media_pct);
+    return `<tr><td>${esc(seg.segmento)}</td>
+      <td>${fmtPct(a.otif_percentual)}</td>
+      <td>${fmtPct(b.otif_percentual)}</td>
+      <td class="${classePP(dOtif)}">${fmtPP(dOtif)}</td>
+      <td>${celulaSemaforo(semaforoVariacao(a.otif_percentual,
+                                            b.otif_percentual))}</td>
+      <td>${fmtPct(seg.meta_otif_pct)}</td>
+      <td class="${classePP(vsMeta)}">${fmtPP(vsMeta)}</td>
+      <td>${celulaSemaforo(semaforoVsMeta(a.otif_percentual,
+                                          seg.meta_otif_pct))}</td>
+      <td class="${classePP(dOtd)}">${fmtPP(dOtd)}</td>
+      <td class="${classePP(dMargem)}">${fmtPP(dMargem)}</td>
+      <td>${a.viagens_entregues ?? "-"}/${b.viagens_entregues ?? "-"}</td>
+      </tr>`;
+  }).join("");
+  document.getElementById("tabela-comparativo-segmentos").innerHTML =
+    `<thead><tr><th>Segmento</th>` +
+    `<th>OTIF ${rotuloMes(atual.mes)}</th>` +
+    `<th>OTIF ${rotuloMes(anterior.mes)}</th><th>Δ OTIF</th>` +
+    `<th>Semáforo período</th><th>Meta OTIF</th>` +
+    `<th>Realizado vs. meta</th><th>Semáforo meta</th>` +
+    `<th>Δ OTD</th><th>Δ Margem</th>` +
+    `<th>Entregues ${rotuloMes(atual.mes)}/${rotuloMes(anterior.mes)}` +
+    `</th></tr></thead><tbody>${linhas}</tbody>`;
+  nota.textContent =
+    "Δ é a variação do mês atual contra o mês anterior em pontos " +
+    "percentuais (pp). Realizado vs. meta compara o OTIF do mês " +
+    "atual com a meta configurada do segmento, também em pp. " +
+    "Semáforo meta: verde na meta ou acima, amarelo até 5 pp " +
+    "abaixo, vermelho mais de 5 pp abaixo. Semáforo período: " +
+    "verde se melhorou ou manteve, amarelo se a queda foi de até " +
+    "2 pp, vermelho se caiu mais. Regras testadas em " +
+    "python/comparativo.py; dados do seed fictício declarado " +
+    "(vw_kpi_segmento_mes e vw_kpi_segmento).";
 })();
 
 // ---------- Simulador de precificação ----------
@@ -677,37 +1005,75 @@ function aplicarExemplo() {
 }
 
 let PEDAGIO_ONLINE = null;
+let PEDAGIO_FALHA = null;
+let COTACAO_ATUAL = null;
+const UFS_VALIDAS = new Set(["AC", "AL", "AP", "AM", "BA", "CE",
+  "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE",
+  "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"]);
+
+// Praças manuais estruturadas: uma por linha, "Nome; 52,80" (tarifa
+// total da praça) ou "Nome; 9,50/eixo" (multiplica pelos eixos).
+function parsePracasManuais(eixos) {
+  const texto = $("f-pracas-manuais").value.trim();
+  if (!texto) return null;
+  const pracas = [];
+  for (const linhaBruta of texto.split(/\r?\n/)) {
+    const linha = linhaBruta.trim();
+    if (!linha) continue;
+    const partes = linha.split(";");
+    if (partes.length !== 2) {
+      return {erro: `Linha de praça sem ";" separando nome e ` +
+                    `tarifa: "${linha}"`};
+    }
+    const nome = partes[0].trim() || "Praça sem nome";
+    let tarifaTexto = partes[1].trim().toLowerCase();
+    const porEixo = tarifaTexto.endsWith("/eixo");
+    if (porEixo) tarifaTexto = tarifaTexto.slice(0, -5).trim();
+    const tarifa = parseFloat(
+      tarifaTexto.replace(/r\$/g, "").replace(/\./g, "")
+                 .replace(",", "."));
+    if (!Number.isFinite(tarifa) || tarifa < 0) {
+      return {erro: `Tarifa inválida na praça "${nome}".`};
+    }
+    pracas.push({nome, tarifa: porEixo ? tarifa * eixos : tarifa,
+                 porEixo});
+  }
+  if (!pracas.length) return null;
+  return {pracas,
+          total: pracas.reduce((soma, praca) => soma + praca.tarifa, 0)};
+}
 
 async function consultarPedagioOnline() {
   const endpoint = $("f-proxy-pedagio").value.trim();
-  const detalhe = $("detalhe-resultado");
   if (!endpoint) {
-    detalhe.textContent = "Modo manual: informe a URL do seu proxy " +
-      "de pedágio para o cálculo online por origem/destino, ou use " +
-      "distância e praças abaixo. Nenhuma chave fica nesta página.";
-    return;
+    PEDAGIO_ONLINE = null;
+    PEDAGIO_FALHA = null;
+    return false;
   }
   const params = new URLSearchParams({
     origem: $("f-origem").value, destino: $("f-destino").value,
     eixos: $("f-eixos").value});
-  detalhe.textContent = "Consultando pedágio online...";
   try {
     const resp = await fetch(endpoint +
       (endpoint.includes("?") ? "&" : "?") + params);
     if (!resp.ok) throw new Error("HTTP " + resp.status);
     const dados = await resp.json();
-    const pracas = dados.pracas || [];
-    const total = pracas.reduce((soma, p) => soma + Number(p.tarifa), 0);
+    const pracas = (dados.pracas || []).map(praca => ({
+      nome: praca.nome || "Praça sem nome",
+      tarifa: Number(praca.tarifa) || 0,
+      tipo: praca.tipo || "praca"}));
+    const total = pracas.reduce((soma, praca) => soma + praca.tarifa, 0);
     PEDAGIO_ONLINE = {total, pracas,
       distancia: Number(dados.distancia_km) || null};
+    PEDAGIO_FALHA = null;
     if (PEDAGIO_ONLINE.distancia) {
       $("f-distancia").value = PEDAGIO_ONLINE.distancia;
     }
-    simular();
+    return true;
   } catch (erro) {
     PEDAGIO_ONLINE = null;
-    detalhe.textContent = "Falha na consulta online (" + erro.message +
-      "). Modo manual segue valendo.";
+    PEDAGIO_FALHA = erro.message;
+    return false;
   }
 }
 
@@ -732,8 +1098,24 @@ function simular() {
   const adValorem = valor * Number(p.aliquota_ad_valorem);
   const gris = valor * Number(p.aliquota_gris);
   const receitaLiquida = fretePeso + adValorem + gris;
+  const eixos = numero("f-eixos");
+  const pracasManuais = PEDAGIO_ONLINE ? null
+    : parsePracasManuais(eixos);
+  const erroPracas = pracasManuais && pracasManuais.erro
+    ? pracasManuais.erro : null;
   const pedagio = PEDAGIO_ONLINE ? PEDAGIO_ONLINE.total
-    : numero("f-pedagio-eixo") * numero("f-eixos") * numero("f-pracas");
+    : pracasManuais && !erroPracas ? pracasManuais.total
+    : numero("f-pedagio-eixo") * eixos * numero("f-pracas");
+  const pracasDetalhe = PEDAGIO_ONLINE ? PEDAGIO_ONLINE.pracas
+    : pracasManuais && !erroPracas ? pracasManuais.pracas : null;
+  const modoPedagio = PEDAGIO_ONLINE
+    ? "proxy online configurado (distância e praças do seu proxy)"
+    : pracasDetalhe
+      ? "manual estruturado (praças detalhadas informadas)"
+      : "manual (pedágio por eixo x praças informadas)";
+  const modoDeclarado = (PEDAGIO_FALHA && !PEDAGIO_ONLINE
+    ? `proxy falhou (${PEDAGIO_FALHA}); ` : "") + modoPedagio;
+  $("modo-pedagio").textContent = "Modo de pedágio: " + modoDeclarado;
   const custoSemPedagio = numero("f-custo-fixo")
                           + distancia * numero("f-custo-km");
   const ufOrigem = ($("f-uf-origem").value || "").toUpperCase();
@@ -783,9 +1165,9 @@ function simular() {
      `${fmtPct(aliquotaEfetiva * 100)} efetivo` +
      (grossUp ? ", com gross-up" : ", dentro do frete"), ""],
     ["Vale-pedágio", fmtBRL(pedagio),
-     PEDAGIO_ONLINE
-       ? `online: ${PEDAGIO_ONLINE.pracas.length} praças/pórticos`
-       : "manual: eixos x praças informadas", ""],
+     pracasDetalhe
+       ? `${pracasDetalhe.length} praças/pórticos detalhados`
+       : "eixos x praças informadas", ""],
     ["Margem de contribuição", fmtPct(margem),
      `mínima do segmento: ${fmtPct(p.margem_minima_pct)}`,
      aprovado ? "" : "ambar"],
@@ -815,8 +1197,8 @@ function simular() {
       : "") +
     ` + ad valorem ${fmtBRL(adValorem)} + GRIS ${fmtBRL(gris)} = ` +
     `receita líquida ${fmtBRL(receitaLiquida)}. Pedágio ` +
-    `${fmtBRL(pedagio)} (${numero("f-eixos")} eixos x ` +
-    `${numero("f-pracas")} praças), fora do piso ANTT. Custo sem ` +
+    `${fmtBRL(pedagio)} (modo ${modoDeclarado}), fora do piso ` +
+    `ANTT. Custo sem ` +
     `pedágio ${fmtBRL(custoSemPedagio)}, ICMS ${fmtBRL(imposto)} ` +
     `(simulação parametrizável, não é orientação fiscal). ` +
     (piso === null
@@ -834,21 +1216,201 @@ function simular() {
           "Resolução ANTT nº 6.097/2026"}, vigência desde ` +
         `${PISO_VERSAO.vigencia_inicio || "2027-01-06"}. Confira a ` +
         `calculadora oficial da ANTT antes de contratar.`);
+  return {segmento: p, distancia, peso, cubagem, quantidade, valor,
+          pesoTaxavelKg, qtdTaxavel, tarifa, fretePeso, adValorem,
+          gris, receitaLiquida, pedagio, pracasDetalhe, modoPedagio,
+          modoDeclarado, erroPracas, custoSemPedagio, ufOrigem,
+          ufDestino, aliquotaICMS, aliquotaEfetiva, grossUp,
+          freteBruto, imposto, totalCliente, lucro, margem,
+          aprovado, pisoANTT, piso, diferencaPiso, percentualPiso,
+          acimaPiso, eixos};
+}
+
+function validarCotacao(resultado) {
+  const erros = [];
+  if (!$("f-origem").value.trim()) erros.push("Informe a origem.");
+  if (!$("f-destino").value.trim()) erros.push("Informe o destino.");
+  if (!UFS_VALIDAS.has(resultado.ufOrigem))
+    erros.push("UF de origem inválida (use a sigla, ex.: GO).");
+  if (!UFS_VALIDAS.has(resultado.ufDestino))
+    erros.push("UF de destino inválida (use a sigla, ex.: SP).");
+  if (!(resultado.distancia > 0))
+    erros.push("Distância deve ser maior que zero " +
+               "(informe ou configure o proxy de pedágio).");
+  if (!Number.isInteger(resultado.eixos) || resultado.eixos < 2 ||
+      resultado.eixos > 12)
+    erros.push("Eixos deve ser inteiro entre 2 e 12.");
+  if (!(resultado.qtdTaxavel > 0))
+    erros.push("Quantidade taxável zerada: informe peso, cubagem " +
+               "ou quantidade na unidade do segmento.");
+  if (!(numero("f-tarifa") > 0))
+    erros.push("Tarifa deve ser maior que zero.");
+  if (resultado.erroPracas) erros.push(resultado.erroPracas);
+  if (resultado.pisoANTT.status === "RETORNO_VAZIO_SEM_DISTANCIA")
+    erros.push(resultado.pisoANTT.observacao);
+  return erros;
+}
+
+function montarFolhaCotacao(r) {
+  const agora = new Date().toLocaleString("pt-BR");
+  const pracasTexto = r.pracasDetalhe
+    ? r.pracasDetalhe.map(praca =>
+        `${praca.nome}: ${fmtBRL(praca.tarifa)}`).join("; ")
+    : `${numero("f-pracas")} praças x ${r.eixos} eixos x ` +
+      `${fmtBRL(numero("f-pedagio-eixo"))} por eixo`;
+  const pisoTexto = r.piso === null
+    ? (r.pisoANTT.observacao || "Sem piso ANTT aplicável")
+    : `${fmtBRL(r.piso)} (tabela ${r.pisoANTT.tabela}, ` +
+      `${r.pisoANTT.nomeTipo}, ${r.pisoANTT.eixosTabela} eixos, ` +
+      `CCD ${fmtNum(r.pisoANTT.ccd, 4)}, CC ${fmtBRL(r.pisoANTT.cc)}` +
+      (r.pisoANTT.retornoObrigatorio
+        ? `, retorno vazio ${fmtBRL(r.pisoANTT.retorno)}` : "") + ")";
+  const linhas = [
+    ["Data e hora da cotação", agora, null],
+    ["Origem", `${$("f-origem").value.trim()} (${r.ufOrigem})`, null],
+    ["Destino", `${$("f-destino").value.trim()} (${r.ufDestino})`, null],
+    ["Segmento", r.segmento.nome, null],
+    ["Eixos", String(r.eixos), r.eixos],
+    ["Distância (km)", fmtNum(r.distancia, 2), r.distancia],
+    ["Modo de pedágio", r.modoDeclarado, null],
+    ["Praças de pedágio", pracasTexto, null],
+    ["Quantidade taxável",
+     `${fmtNum(r.qtdTaxavel, 3)} ` +
+     UNIDADE_ROTULO[r.segmento.unidade_predominante], r.qtdTaxavel],
+    ["Valor da mercadoria", fmtBRL(r.valor), r.valor],
+    ["Frete-peso", fmtBRL(r.fretePeso), r.fretePeso],
+    ["Ad valorem", fmtBRL(r.adValorem), r.adValorem],
+    ["GRIS", fmtBRL(r.gris), r.gris],
+    ["Receita líquida de repasses", fmtBRL(r.receitaLiquida),
+     r.receitaLiquida],
+    ["Piso mínimo oficial ANTT vigente", pisoTexto, r.piso],
+    ["Receita líquida vs. piso ANTT",
+     r.piso === null ? "sem comparação"
+       : `${fmtPct(r.percentualPiso)} do piso ` +
+         `(${r.acimaPiso ? "acima" : "ABAIXO"} por ` +
+         `${fmtBRL(Math.abs(r.diferencaPiso))})`,
+     r.percentualPiso],
+    ["Vale-pedágio (repasse destacado)", fmtBRL(r.pedagio), r.pedagio],
+    ["ICMS do frete",
+     `${fmtBRL(r.imposto)} (${r.ufOrigem === r.ufDestino
+        ? "interna" : "interestadual"}, ` +
+     `${fmtPct(r.aliquotaEfetiva * 100)} efetivo` +
+     (r.grossUp ? ", com gross-up" : ", dentro do frete") + ")",
+     r.imposto],
+    ["Frete bruto", fmtBRL(r.freteBruto), r.freteBruto],
+    ["Total ao cliente", fmtBRL(r.totalCliente), r.totalCliente],
+    ["Custo operacional sem pedágio", fmtBRL(r.custoSemPedagio),
+     r.custoSemPedagio],
+    ["Lucro bruto", fmtBRL(r.lucro), r.lucro],
+    ["Margem de contribuição",
+     `${fmtPct(r.margem)} (mínima do segmento: ` +
+     `${fmtPct(r.segmento.margem_minima_pct)})`, r.margem],
+    ["Status comercial", r.aprovado ? "APROVADO" : "BLOQUEADO", null],
+  ];
+  COTACAO_ATUAL = {linhas,
+    nomeArquivo: "cotacao-" + r.ufOrigem.toLowerCase() + "-" +
+                 r.ufDestino.toLowerCase() + ".csv"};
+  $("titulo-folha-cotacao").textContent =
+    `Folha da cotação - ${$("f-origem").value.trim()} para ` +
+    `${$("f-destino").value.trim()}`;
+  $("tabela-cotacao").innerHTML = "<tbody>" + linhas.map(
+    ([campo, valor]) =>
+      `<tr><td>${esc(campo)}</td><td class="esquerda">` +
+      `${esc(valor)}</td></tr>`).join("") + "</tbody>";
+  $("nota-folha-cotacao").textContent =
+    "Piso ANTT: Resolução nº 5.867/2020, Anexo II, coeficientes da " +
+    "Resolução ANTT nº 6.097/2026 vigente neste projeto; pedágio é " +
+    "repasse fora do piso. ICMS parametrizável (simulação, não é " +
+    "orientação fiscal). Confira a calculadora oficial da ANTT " +
+    "antes de contratar: os coeficientes mudam por portaria.";
+  $("folha-cotacao").hidden = false;
+  $("btn-exportar-csv").disabled = false;
+  $("btn-imprimir").disabled = false;
+}
+
+function invalidarCotacao() {
+  if (!COTACAO_ATUAL) return;
+  COTACAO_ATUAL = null;
+  $("btn-exportar-csv").disabled = true;
+  $("btn-imprimir").disabled = true;
+  $("erro-cotacao").textContent =
+    "Campos alterados depois da cotação: clique em Cotar agora " +
+    "para fechar a nova cotação antes de exportar ou imprimir.";
+}
+
+async function cotarUmClique() {
+  const botao = $("btn-cotar");
+  botao.disabled = true;
+  $("erro-cotacao").textContent =
+    $("f-proxy-pedagio").value.trim()
+      ? "Consultando o proxy de pedágio e fechando a cotação..."
+      : "Fechando a cotação no modo manual...";
+  try {
+    await consultarPedagioOnline();
+    const resultado = simular();
+    const erros = validarCotacao(resultado);
+    if (erros.length) {
+      COTACAO_ATUAL = null;
+      $("btn-exportar-csv").disabled = true;
+      $("btn-imprimir").disabled = true;
+      $("erro-cotacao").textContent = erros.join(" ");
+      return;
+    }
+    montarFolhaCotacao(resultado);
+    $("erro-cotacao").textContent = "";
+    $("folha-cotacao").scrollIntoView({behavior: "smooth",
+                                        block: "start"});
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+function exportarCotacaoCSV() {
+  if (!COTACAO_ATUAL) return;
+  const celula = valor => '"' + String(valor ?? "")
+    .replace(/"/g, '""') + '"';
+  const numeroCSV = valor => valor === null || valor === undefined
+    ? "" : Number(valor).toFixed(2).replace(".", ",");
+  const linhas = [["campo", "valor", "valor_numerico"],
+    ...COTACAO_ATUAL.linhas.map(
+      ([campo, valor, numerico]) => [campo, valor,
+                                     numeroCSV(numerico)])];
+  const csv = "\ufeff" + linhas.map(
+    linha => linha.map(celula).join(";")).join("\r\n") + "\r\n";
+  const url = URL.createObjectURL(
+    new Blob([csv], {type: "text/csv;charset=utf-8"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = COTACAO_ATUAL.nomeArquivo;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 preencherTiposCargaANTT();
 preencherSegmentos();
 aplicarExemplo();
 $("f-segmento").addEventListener("change", aplicarExemplo);
-document.querySelectorAll("#simulador input").forEach(
-  campo => campo.addEventListener("input", simular));
+document.querySelectorAll("#simulador input, #simulador textarea")
+  .forEach(campo => campo.addEventListener("input", simular));
 ["f-tabela-piso", "f-tipo-carga-piso", "f-retorno-obrigatorio",
  "f-icms-grossup"]
   .forEach(id => $(id).addEventListener("change", simular));
-$("btn-pedagio-online").addEventListener("click",
-  consultarPedagioOnline);
-["f-origem", "f-destino", "f-eixos"].forEach(id =>
-  $(id).addEventListener("input", () => { PEDAGIO_ONLINE = null; }));
+$("btn-cotar").addEventListener("click", cotarUmClique);
+$("btn-exportar-csv").addEventListener("click", exportarCotacaoCSV);
+$("btn-imprimir").addEventListener("click", () => window.print());
+["f-origem", "f-destino", "f-eixos", "f-proxy-pedagio"].forEach(id =>
+  $(id).addEventListener("input", () => {
+    PEDAGIO_ONLINE = null;
+    PEDAGIO_FALHA = null;
+  }));
+document.querySelectorAll(
+  "#simulador input, #simulador select, #simulador textarea")
+  .forEach(campo => {
+    campo.addEventListener("input", invalidarCotacao);
+    campo.addEventListener("change", invalidarCotacao);
+  });
 
 // ---------- Aba Tabela ANTT (coeficientes ja embutidos em DADOS) ----------
 (function tabelaANTT() {
