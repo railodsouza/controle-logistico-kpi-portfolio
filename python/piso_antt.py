@@ -39,16 +39,12 @@ contratar: https://calculadorafrete.antt.gov.br/
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
-VERSAO_CODIGO = "SUROC-22-2026"
-VERSAO_RESOLUCAO = "Resolução ANTT nº 5.867/2020, Anexo II"
-VERSAO_PORTARIA = "Portaria SUROC nº 22, de 28 de setembro de 2026"
-VERSAO_VIGENCIA_INICIO = "2026-09-30"
-VERSAO_DIESEL_REFERENCIA = Decimal("7.33")
-VERSAO_FONTE_URL = (
-    "https://anttlegis.antt.gov.br/action/UrlPublicasAction.php"
-    "?acao=abrirAtoPublico&sgl_tipo=POR&num_ato=00000022&seq_ato=000"
-    "&vlr_ano=2026&sgl_orgao=SUROC/ANTT/MT"
-)
+VERSAO_CODIGO = "RES-6097-2026"
+VERSAO_RESOLUCAO = "Resolução ANTT nº 5.867/2020, Anexo II, com redação da Resolução ANTT nº 6.097/2026"
+VERSAO_PORTARIA = "Resolução ANTT nº 6.097, de 30 de dezembro de 2026 (DOU 31/12/2026)"
+VERSAO_VIGENCIA_INICIO = "2027-01-06"
+VERSAO_DIESEL_REFERENCIA = Decimal("7.05")
+VERSAO_FONTE_URL = "https://www.in.gov.br/web/dou/-/resolucao-antt-n-6.097-de-30-de-dezembro-de-2026-753676838"
 CALCULADORA_OFICIAL_URL = "https://calculadorafrete.antt.gov.br/"
 
 EIXOS_TABELA = (2, 3, 4, 5, 6, 7, 9)
@@ -118,7 +114,7 @@ OBSERVACOES_MAPEAMENTO = {
 # Coeficientes oficiais (CCD R$/km, CC R$) por tabela e tipo de
 # carga, na ordem de EIXOS_TABELA. None = celula em branco na
 # Portaria SUROC 22/2026 (combinacao nao utilizada).
-_COEFICIENTES_TEXTO = {'A': {'granel_solido': (('4.1056', '460.59'),
+_COEFICIENTES_SUROC22_TEXTO = {'A': {'granel_solido': (('4.1056', '460.59'),
                          ('5.2555', '552.24'),
                          ('5.9476', '597.00'),
                          ('6.8548', '664.83'),
@@ -455,16 +451,384 @@ _COEFICIENTES_TEXTO = {'A': {'granel_solido': (('4.1056', '460.59'),
                                None,
                                ('6.8223', '263.35'))}}
 
-COEFICIENTES = {
-    tabela: {
-        tipo: tuple(
-            None if par is None else (Decimal(par[0]), Decimal(par[1]))
-            for par in valores
-        )
-        for tipo, valores in cargas.items()
-    }
-    for tabela, cargas in _COEFICIENTES_TEXTO.items()
+# Coeficientes oficiais da Resolucao ANTT 6.097/2026 (DOU 31/12/2026,
+# edicao 246, secao 1, p. 437). None = celula em branco no DOU.
+_COEFICIENTES_RES6097_TEXTO = {'A': {'carga_geral': (('4.0302', '457.40'),
+                       ('5.1586', '548.52'),
+                       ('5.8513', '596.10'),
+                       ('6.7515', '665.65'),
+                       ('7.4424', '680.19'),
+                       ('8.1896', '841.89'),
+                       ('9.3128', '914.43')),
+       'conteinerizada': (None,
+                          ('5.1692', '551.45'),
+                          ('5.8082', '584.25'),
+                          ('6.7137', '655.25'),
+                          ('7.4059', '670.15'),
+                          ('8.1455', '829.77'),
+                          ('9.2492', '896.95')),
+       'frigorificada_ou_aquecida': (('4.7657', '526.46'),
+                                     ('6.0876', '630.94'),
+                                     ('6.9465', '695.08'),
+                                     ('7.9604', '767.31'),
+                                     ('8.7692', '781.85'),
+                                     ('9.7030', '994.85'),
+                                     ('11.0169', '1080.19')),
+       'granel_liquido': (('4.1373', '477.78'),
+                          ('5.2936', '576.58'),
+                          ('6.0374', '629.16'),
+                          ('6.9482', '701.60'),
+                          ('7.6474', '718.45'),
+                          ('8.2880', '850.83'),
+                          ('9.4944', '946.26')),
+       'granel_pressurizada': (None,
+                               None,
+                               None,
+                               ('7.1205', '767.13'),
+                               ('7.8579', '794.47'),
+                               None,
+                               ('9.8611', '1065.21')),
+       'granel_solido': (('4.0624', '466.26'),
+                         ('5.1968', '559.03'),
+                         ('5.8812', '604.34'),
+                         ('6.7783', '673.01'),
+                         ('7.4721', '688.37'),
+                         ('8.1479', '830.43'),
+                         ('9.3333', '920.09')),
+       'neogranel': (('3.6455', '457.40'),
+                     ('5.1570', '548.10'),
+                     ('5.8788', '603.68'),
+                     ('6.7515', '665.65'),
+                     ('7.4424', '680.19'),
+                     ('8.1896', '841.89'),
+                     ('9.3128', '914.43')),
+       'perigosa_carga_geral': (('4.4093', '556.58'),
+                                ('5.5477', '650.46'),
+                                ('6.2776', '703.21'),
+                                ('7.1778', '772.75'),
+                                ('7.8687', '787.30'),
+                                ('8.6343', '954.07'),
+                                ('9.7656', '1028.83')),
+       'perigosa_conteinerizada': (None,
+                                   ('5.5583', '653.39'),
+                                   ('6.2345', '691.35'),
+                                   ('7.1400', '762.36'),
+                                   ('7.8322', '777.26'),
+                                   ('8.5903', '941.96'),
+                                   ('9.7021', '1011.35')),
+       'perigosa_frigorificada_ou_aquecida': (('5.3813', '638.64'),
+                                              ('6.7162', '746.70'),
+                                              ('7.5917', '817.56'),
+                                              ('8.6055', '889.79'),
+                                              ('9.4144', '904.33'),
+                                              ('10.3721', '1123.94'),
+                                              ('11.6966', '1212.16')),
+       'perigosa_granel_liquido': (('4.9295', '640.37'),
+                                   ('6.0958', '741.92'),
+                                   ('6.8439', '799.67'),
+                                   ('7.7547', '872.11'),
+                                   ('8.4539', '888.96'),
+                                   ('9.1130', '1026.42'),
+                                   ('10.3275', '1124.07')),
+       'perigosa_granel_solido': (('4.8419', '616.28'),
+                                  ('5.9863', '711.81'),
+                                  ('6.7080', '762.29'),
+                                  ('7.6050', '830.96'),
+                                  ('8.2989', '846.32'),
+                                  ('8.9931', '993.46'),
+                                  ('10.1866', '1085.34'))},
+ 'B': {'carga_geral': (None,
+                       None,
+                       ('5.2801', '539.97'),
+                       ('6.0040', '601.93'),
+                       ('6.6848', '616.48'),
+                       ('7.1219', '729.17'),
+                       ('7.9223', '782.73')),
+       'conteinerizada': (None,
+                          None,
+                          ('5.2801', '539.97'),
+                          ('6.0040', '601.93'),
+                          ('6.6848', '616.48'),
+                          ('7.1219', '729.17'),
+                          ('7.9223', '782.73')),
+       'frigorificada_ou_aquecida': (None,
+                                     None,
+                                     ('6.2018', '591.23'),
+                                     ('7.0296', '653.19'),
+                                     ('7.8284', '667.74'),
+                                     ('8.2840', '785.50'),
+                                     ('9.2367', '841.29')),
+       'granel_liquido': (None,
+                          None,
+                          ('5.3460', '539.97'),
+                          ('6.0700', '601.93'),
+                          ('6.7507', '616.48'),
+                          ('7.1878', '729.17'),
+                          ('7.9883', '782.73')),
+       'granel_pressurizada': (None,
+                               None,
+                               None,
+                               ('6.0040', '601.93'),
+                               ('6.6848', '616.48'),
+                               None,
+                               ('7.9223', '782.73')),
+       'granel_solido': (None,
+                         None,
+                         ('5.2801', '539.97'),
+                         ('6.0040', '601.93'),
+                         ('6.6848', '616.48'),
+                         ('7.1219', '729.17'),
+                         ('7.9223', '782.73')),
+       'neogranel': (None,
+                     None,
+                     ('5.2801', '539.97'),
+                     ('6.0040', '601.93'),
+                     ('6.6848', '616.48'),
+                     ('7.1219', '729.17'),
+                     ('7.9223', '782.73')),
+       'perigosa_carga_geral': (None,
+                                None,
+                                ('5.7064', '647.07'),
+                                ('6.4303', '709.04'),
+                                ('7.1111', '723.58'),
+                                ('7.5667', '841.35'),
+                                ('8.3752', '897.13')),
+       'perigosa_conteinerizada': (None,
+                                   None,
+                                   ('5.7064', '647.07'),
+                                   ('6.4303', '709.04'),
+                                   ('7.1111', '723.58'),
+                                   ('7.5667', '841.35'),
+                                   ('8.3752', '897.13')),
+       'perigosa_frigorificada_ou_aquecida': (None,
+                                              None,
+                                              ('6.8469', '713.71'),
+                                              ('7.6748', '775.68'),
+                                              ('8.4735', '790.22'),
+                                              ('8.9531', '914.59'),
+                                              ('9.9163', '973.26')),
+       'perigosa_granel_liquido': (None,
+                                   None,
+                                   ('6.1525', '710.48'),
+                                   ('6.8765', '772.44'),
+                                   ('7.5572', '786.99'),
+                                   ('8.0128', '904.75'),
+                                   ('8.8213', '960.54')),
+       'perigosa_granel_solido': (None,
+                                  None,
+                                  ('6.1068', '697.92'),
+                                  ('6.8308', '759.89'),
+                                  ('7.5116', '774.43'),
+                                  ('7.9671', '892.20'),
+                                  ('8.7756', '947.98'))},
+ 'C': {'carga_geral': (('3.4253', '174.62'),
+                       ('4.3653', '198.22'),
+                       ('4.9921', '215.90'),
+                       ('5.7302', '230.88'),
+                       ('6.3872', '234.02'),
+                       ('6.8018', '276.15'),
+                       ('7.7753', '294.97')),
+       'conteinerizada': (None,
+                          ('4.3691', '198.85'),
+                          ('4.9766', '213.34'),
+                          ('5.7167', '228.64'),
+                          ('6.3741', '231.85'),
+                          ('6.7860', '273.54'),
+                          ('7.7525', '291.21')),
+       'frigorificada_ou_aquecida': (('4.1130', '208.18'),
+                                     ('5.2226', '235.84'),
+                                     ('5.9906', '259.32'),
+                                     ('6.8361', '274.88'),
+                                     ('7.6111', '278.01'),
+                                     ('8.1059', '333.39'),
+                                     ('9.2461', '355.92')),
+       'granel_liquido': (('3.4849', '179.01'),
+                          ('4.4349', '204.26'),
+                          ('5.1012', '223.02'),
+                          ('5.8431', '238.63'),
+                          ('6.5031', '242.26'),
+                          ('6.8794', '278.08'),
+                          ('7.8828', '301.83')),
+       'granel_pressurizada': (None,
+                               None,
+                               None,
+                               ('5.8628', '252.75'),
+                               ('6.5365', '258.64'),
+                               None,
+                               ('7.9722', '327.46')),
+       'granel_solido': (('3.4368', '176.53'),
+                         ('4.3790', '200.48'),
+                         ('5.0028', '217.67'),
+                         ('5.7399', '232.47'),
+                         ('6.3979', '235.78'),
+                         ('6.7868', '273.69'),
+                         ('7.7827', '296.19')),
+       'neogranel': (('3.0405', '174.62'),
+                     ('4.3647', '198.13'),
+                     ('5.0020', '217.53'),
+                     ('5.7302', '230.88'),
+                     ('6.3872', '234.02'),
+                     ('6.8018', '276.15'),
+                     ('7.7753', '294.97')),
+       'perigosa_carga_geral': (('3.6864', '214.66'),
+                                ('4.6372', '240.04'),
+                                ('5.3027', '261.07'),
+                                ('6.0408', '276.05'),
+                                ('6.6978', '279.19'),
+                                ('7.1323', '324.61'),
+                                ('8.1145', '344.86')),
+       'perigosa_conteinerizada': (None,
+                                   ('4.6410', '240.68'),
+                                   ('5.2872', '258.51'),
+                                   ('6.0273', '273.81'),
+                                   ('6.6847', '277.02'),
+                                   ('7.1165', '322.00'),
+                                   ('8.0916', '341.09')),
+       'perigosa_frigorificada_ou_aquecida': (('4.6142', '256.62'),
+                                              ('5.7380', '286.60'),
+                                              ('6.5243', '314.43'),
+                                              ('7.3698', '329.99'),
+                                              ('8.1448', '333.12'),
+                                              ('8.6655', '392.77'),
+                                              ('9.8170', '417.17')),
+       'perigosa_granel_liquido': (('4.0114', '232.72'),
+                                   ('4.9722', '259.75'),
+                                   ('5.6442', '281.85'),
+                                   ('6.3861', '297.46'),
+                                   ('7.0461', '301.09'),
+                                   ('7.4423', '340.20'),
+                                   ('8.4544', '365.38')),
+       'perigosa_granel_solido': (('3.9799', '227.53'),
+                                  ('4.9329', '253.27'),
+                                  ('5.5954', '273.80'),
+                                  ('6.3324', '288.59'),
+                                  ('6.9905', '291.90'),
+                                  ('7.3993', '333.09'),
+                                  ('8.4038', '357.03'))},
+ 'D': {'carga_geral': (None,
+                       None,
+                       ('4.5517', '203.80'),
+                       ('5.1313', '217.15'),
+                       ('5.7781', '220.29'),
+                       ('5.9968', '251.86'),
+                       ('6.6918', '266.59')),
+       'conteinerizada': (None,
+                          None,
+                          ('4.5517', '203.80'),
+                          ('5.1313', '217.15'),
+                          ('5.7781', '220.29'),
+                          ('5.9968', '251.86'),
+                          ('6.6918', '266.59')),
+       'frigorificada_ou_aquecida': (None,
+                                     None,
+                                     ('5.4879', '236.94'),
+                                     ('6.1713', '250.29'),
+                                     ('6.9362', '253.42'),
+                                     ('7.1748', '288.28'),
+                                     ('8.0226', '304.45')),
+       'granel_liquido': (None,
+                          None,
+                          ('4.6177', '203.80'),
+                          ('5.1972', '217.15'),
+                          ('5.8441', '220.29'),
+                          ('6.0628', '251.86'),
+                          ('6.7577', '266.59')),
+       'granel_pressurizada': (None,
+                               None,
+                               None,
+                               ('5.1313', '217.15'),
+                               ('5.7781', '220.29'),
+                               None,
+                               ('6.6918', '266.59')),
+       'granel_solido': (None,
+                         None,
+                         ('4.5517', '203.80'),
+                         ('5.1313', '217.15'),
+                         ('5.7781', '220.29'),
+                         ('5.9968', '251.86'),
+                         ('6.6918', '266.59')),
+       'neogranel': (None,
+                     None,
+                     ('4.5517', '203.80'),
+                     ('5.1313', '217.15'),
+                     ('5.7781', '220.29'),
+                     ('5.9968', '251.86'),
+                     ('6.6918', '266.59')),
+       'perigosa_carga_geral': (None,
+                                None,
+                                ('4.8623', '248.97'),
+                                ('5.4419', '262.32'),
+                                ('6.0887', '265.46'),
+                                ('6.3273', '300.32'),
+                                ('7.0310', '316.48')),
+       'perigosa_conteinerizada': (None,
+                                   None,
+                                   ('4.8623', '248.97'),
+                                   ('5.4419', '262.32'),
+                                   ('6.0887', '265.46'),
+                                   ('6.3273', '300.32'),
+                                   ('7.0310', '316.48')),
+       'perigosa_frigorificada_ou_aquecida': (None,
+                                              None,
+                                              ('6.0216', '292.05'),
+                                              ('6.7050', '305.40'),
+                                              ('7.4699', '308.53'),
+                                              ('7.7344', '347.66'),
+                                              ('8.5935', '365.69')),
+       'perigosa_granel_liquido': (None,
+                                   None,
+                                   ('5.1607', '262.63'),
+                                   ('5.7402', '275.99'),
+                                   ('6.3871', '279.12'),
+                                   ('6.6257', '313.98'),
+                                   ('7.3293', '330.14')),
+       'perigosa_granel_solido': (None,
+                                  None,
+                                  ('5.1443', '259.93'),
+                                  ('5.7238', '273.28'),
+                                  ('6.3707', '276.41'),
+                                  ('6.6093', '311.27'),
+                                  ('7.3129', '327.44'))}}
+
+def _converter(texto):
+    return {tabela: {tipo: tuple(None if par is None else (Decimal(par[0]), Decimal(par[1])) for par in valores) for tipo, valores in cargas.items()} for tabela, cargas in texto.items()}
+
+
+COEFICIENTES_POR_VERSAO = {
+    "RES-6097-2026": _converter(_COEFICIENTES_RES6097_TEXTO),
+    "SUROC-22-2026": _converter(_COEFICIENTES_SUROC22_TEXTO),
 }
+
+# Versao vigente no projeto: Resolucao 6.097/2026, adotada por
+# decisao do mantenedor em 31/12/2026. Vigencia legal: apos 3 dias
+# uteis da publicacao no DOU de 31/12/2026 (ANTT anunciou
+# 06/01/2027; leitura literal aponta 07/01/2027, confirme na
+# calculadora oficial). SUROC 22/2026 fica como versao anterior.
+VERSOES_PISO_ANTT = {
+    "RES-6097-2026": {
+        "codigo": "RES-6097-2026",
+        "resolucao": "Resolu\u00e7\u00e3o ANTT n\u00ba 5.867/2020, Anexo II, com reda\u00e7\u00e3o da Resolu\u00e7\u00e3o ANTT n\u00ba 6.097, de 30 de dezembro de 2026",
+        "portaria": "Resolu\u00e7\u00e3o ANTT n\u00ba 6.097, de 30 de dezembro de 2026 (DOU 31/12/2026)",
+        "vigencia_inicio": "2027-01-06",
+        "vigencia_fim": None,
+        "diesel_referencia": Decimal("7.05"),
+        "fonte_url": "https://www.in.gov.br/web/dou/-/resolucao-antt-n-6.097-de-30-de-dezembro-de-2026-753676838",
+        "vigente": True,
+    },
+    "SUROC-22-2026": {
+        "codigo": "SUROC-22-2026",
+        "resolucao": "Resolu\u00e7\u00e3o ANTT n\u00ba 5.867/2020, Anexo II",
+        "portaria": "Portaria SUROC n\u00ba 22, de 28 de setembro de 2026",
+        "vigencia_inicio": "2026-09-30",
+        "vigencia_fim": "2027-01-05",
+        "diesel_referencia": Decimal("7.33"),
+        "fonte_url": "https://anttlegis.antt.gov.br/action/UrlPublicasAction.php?acao=abrirAtoPublico&sgl_tipo=POR&num_ato=00000022&seq_ato=000&vlr_ano=2026&sgl_orgao=SUROC/ANTT/MT",
+        "vigente": False,
+    },
+}
+VERSAO_VIGENTE = "RES-6097-2026"
+COEFICIENTES = COEFICIENTES_POR_VERSAO[VERSAO_VIGENTE]
+
 
 
 @dataclass(frozen=True)
@@ -533,13 +897,21 @@ def eixos_da_tabela(eixos):
     return max(inferiores) if inferiores else min(EIXOS_TABELA)
 
 
-def obter_coeficientes(tabela, tipo_carga_antt, eixos):
+def _validar_versao(versao):
+    if versao not in COEFICIENTES_POR_VERSAO:
+        raise ValueError(f"versao desconhecida: {versao!r}; opcoes: "
+                         f"{', '.join(sorted(COEFICIENTES_POR_VERSAO))}")
+    return versao
+
+
+def obter_coeficientes(tabela, tipo_carga_antt, eixos,
+                       versao=VERSAO_VIGENTE):
     """(ccd, cc, eixos_tabela) ou (None, None, eixos_tabela) se a
     celula oficial estiver em branco."""
     tabela = _validar_tabela(tabela)
     tipo = _validar_tipo_carga(tipo_carga_antt)
     eixos_tabela = eixos_da_tabela(eixos)
-    par = COEFICIENTES[tabela][tipo][EIXOS_TABELA.index(eixos_tabela)]
+    par = COEFICIENTES_POR_VERSAO[_validar_versao(versao)][tabela][tipo][EIXOS_TABELA.index(eixos_tabela)]
     if par is None:
         return None, None, eixos_tabela
     return par[0], par[1], eixos_tabela
@@ -555,7 +927,8 @@ def tipo_carga_padrao(segmento):
 def calcular_piso_antt(distancia_km, eixos, *, tabela="A",
                        tipo_carga_antt=None, segmento=None,
                        distancia_retorno_vazio_km=0,
-                       retorno_vazio_obrigatorio=False):
+                       retorno_vazio_obrigatorio=False,
+                       versao=VERSAO_VIGENTE):
     """Calcula o piso oficial, ou explica por que nao ha piso.
 
     Informe tipo_carga_antt ou segmento (usa o mapeamento padrao).
@@ -564,6 +937,8 @@ def calcular_piso_antt(distancia_km, eixos, *, tabela="A",
     fixada em contrato.
     """
     tabela = _validar_tabela(tabela)
+    versao = _validar_versao(versao)
+    meta = VERSOES_PISO_ANTT[versao]
     distancia = _decimal(distancia_km, "distancia_km")
     if distancia <= 0:
         raise ValueError("distancia_km deve ser > 0")
@@ -577,7 +952,9 @@ def calcular_piso_antt(distancia_km, eixos, *, tabela="A",
     tipo = tipo_carga_antt
     if tipo is None and segmento is not None:
         tipo = tipo_carga_padrao(segmento)
-    base = dict(tabela=tabela, tipo_carga_antt=tipo,
+    base = dict(tabela=tabela, tipo_carga_antt=tipo, versao=versao,
+                fonte=meta["portaria"],
+                vigencia_inicio=meta["vigencia_inicio"],
                 eixos_informados=eixos, distancia_km=distancia,
                 distancia_retorno_vazio_km=distancia_retorno,
                 retorno_vazio_obrigatorio=bool(retorno_vazio_obrigatorio))
@@ -586,7 +963,7 @@ def calcular_piso_antt(distancia_km, eixos, *, tabela="A",
     _validar_tipo_carga(tipo)
     if eixos is None:
         return ResultadoPisoANTT(status="SEM_EIXOS_PARA_PISO", **base)
-    ccd, cc, eixos_tabela = obter_coeficientes(tabela, tipo, eixos)
+    ccd, cc, eixos_tabela = obter_coeficientes(tabela, tipo, eixos, versao=versao)
     base["eixos_tabela"] = eixos_tabela
     if ccd is None:
         return ResultadoPisoANTT(status="SEM_COEFICIENTE_OFICIAL", **base)

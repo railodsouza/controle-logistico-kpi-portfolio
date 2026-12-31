@@ -203,20 +203,20 @@ class TestPedagioPorEixo(unittest.TestCase):
 
 class TestPisoANTT(unittest.TestCase):
     def test_formula_oficial_carga_geral_6_eixos(self):
-        # Tabela A, carga geral, 6 eixos: CCD 7,5347 e CC 671,93.
-        # 950 x 7,5347 + 671,93 = 7.829,90 (Portaria SUROC 22/2026).
+        # Tabela A, carga geral, 6 eixos: CCD 7,4424 e CC 680,19.
+        # 950 x 7,4424 + 680,19 = 7.750,47 (Resolucao 6.097/2026).
         m = motor(segmento="carga_geral", eixos=6, distancia_km=950,
                   peso_real_kg=18000, cubagem_m3=85,
                   valor_mercadoria=350000)
         acima = m.calcular_preco_sugerido(tarifa_por_ton_km="0.35",
                                           pedagio=0)
-        self.assertEqual(acima.piso_minimo_antt, Decimal("7829.90"))
-        self.assertEqual(acima.ccd_antt, Decimal("7.5347"))
-        self.assertEqual(acima.cc_antt, Decimal("671.93"))
+        self.assertEqual(acima.piso_minimo_antt, Decimal("7750.47"))
+        self.assertEqual(acima.ccd_antt, Decimal("7.4424"))
+        self.assertEqual(acima.cc_antt, Decimal("680.19"))
         self.assertEqual(acima.status_piso, "ACIMA_DO_PISO_ANTT")
         self.assertGreater(acima.percentual_sobre_piso, Decimal("100"))
         self.assertEqual(acima.diferenca_para_piso,
-                         acima.receita_liquida_repasses - Decimal("7829.90"))
+                         acima.receita_liquida_repasses - Decimal("7750.47"))
         abaixo = m.calcular_preco_sugerido(tarifa_por_ton_km="0.12",
                                            pedagio=0)
         self.assertEqual(abaixo.status_piso, "ABAIXO_DO_PISO_ANTT")
@@ -228,8 +228,8 @@ class TestPisoANTT(unittest.TestCase):
             tarifa_por_ton_km="0.35", pedagio=0,
             tabela_piso_antt="C", tipo_carga_antt="neogranel",
         )
-        # Tabela C, neogranel, 6 eixos: 100 x 6,4924 + 231,17
-        self.assertEqual(r.piso_minimo_antt, Decimal("880.41"))
+        # Tabela C, neogranel, 6 eixos: 100 x 6,3872 + 234,02
+        self.assertEqual(r.piso_minimo_antt, Decimal("872.74"))
         self.assertEqual(r.tabela_piso_antt, "C")
         self.assertEqual(r.tipo_carga_antt, "neogranel")
 

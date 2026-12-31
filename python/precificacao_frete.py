@@ -25,7 +25,7 @@ Regras centrais:
   tipo de carga oficial padrao do piso minimo. Passar segmento=...
   aplica esses padroes; qualquer parametro pode ser sobrescrito.
 - Piso minimo: comparacao com os coeficientes OFICIAIS da ANTT
-  (Resolucao 5.867/2020, Anexo II, Portaria SUROC 22/2026, em vigor
+  (Resolucao 5.867/2020, Anexo II, Resolucao ANTT 6.097/2026, vigente no projeto
   desde 30/09/2026), em python/piso_antt.py: piso = distancia x CCD
   + CC, retorno vazio obrigatorio = 0,92 x distancia de retorno x
   CCD e pedagio fora do piso, como repasse. Segmentos fora do

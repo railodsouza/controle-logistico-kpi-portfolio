@@ -1,7 +1,7 @@
 """Testes do piso oficial ANTT (python/piso_antt.py).
 
-Coeficientes da Portaria SUROC 22/2026 (Resolucao 5.867/2020,
-Anexo II), em vigor desde 30/09/2026. Exemplos conferidos por
+Coeficientes da Resolucao ANTT 6.097/2026 (DOU 31/12/2026),
+versao vigente no projeto; SUROC 22/2026 como versao anterior. Exemplos conferidos por
 calculo manual da tabela oficial e cruzados com calculadora
 secundaria que reproduz a mesma portaria.
 """
@@ -39,7 +39,7 @@ class TestCoberturaTabelaOficial(unittest.TestCase):
             for v in valores
         )
         self.assertEqual(preenchidas, 272)
-        self.assertEqual(VERSAO_CODIGO, "SUROC-22-2026")
+        self.assertEqual(VERSAO_CODIGO, "RES-6097-2026")
 
     def test_mapeamento_dos_doze_segmentos(self):
         self.assertEqual(len(MAPEAMENTO_SEGMENTO_ANTT), 12)
@@ -54,51 +54,51 @@ class TestCoberturaTabelaOficial(unittest.TestCase):
 
 class TestExemplosConferidos(unittest.TestCase):
     def test_carga_geral_5_eixos_408_km(self):
-        # 408 x 6,8284 + 657,56 = 3.443,55
+        # 408 x 6,7515 + 665,65 = 3.420,26
         r = calcular_piso_antt(408, 5, tipo_carga_antt="carga_geral")
-        self.assertEqual(r.piso_minimo_antt, Decimal("3443.55"))
-        self.assertEqual(r.ccd, Decimal("6.8284"))
-        self.assertEqual(r.cc, Decimal("657.56"))
+        self.assertEqual(r.piso_minimo_antt, Decimal("3420.26"))
+        self.assertEqual(r.ccd, Decimal("6.7515"))
+        self.assertEqual(r.cc, Decimal("665.65"))
 
     def test_carga_geral_5_eixos_620_km(self):
-        # 620 x 6,8284 + 657,56 = 4.891,17
+        # 620 x 6,7515 + 665,65 = 4.851,58
         r = calcular_piso_antt(620, 5, segmento="carga_geral")
-        self.assertEqual(r.piso_minimo_antt, Decimal("4891.17"))
+        self.assertEqual(r.piso_minimo_antt, Decimal("4851.58"))
 
     def test_tabelas_b_c_d(self):
-        # B, granel solido, 6 eixos, 100 km: 100 x 6,7863 + 608,99
+        # B, granel solido, 6 eixos, 100 km: 100 x 6,6848 + 616,48
         self.assertEqual(
             calcular_piso_antt(100, 6, tabela="B",
                                tipo_carga_antt="granel_solido")
-            .piso_minimo_antt, Decimal("1287.62"))
-        # C, frigorificada, 6 eixos, 100 km: 100 x 7,7470 + 274,63
+            .piso_minimo_antt, Decimal("1284.96"))
+        # C, frigorificada, 6 eixos, 100 km: 100 x 7,6111 + 278,01
         self.assertEqual(
             calcular_piso_antt(100, 6, tabela="C",
                                tipo_carga_antt="frigorificada_ou_aquecida")
-            .piso_minimo_antt, Decimal("1049.33"))
+            .piso_minimo_antt, Decimal("1039.12"))
         # D, perigosa carga geral, 9 eixos, 100 km:
-        # 100 x 7,1574 + 312,64
+        # 100 x 7,0310 + 316,48
         self.assertEqual(
             calcular_piso_antt(100, 9, tabela="D",
                                tipo_carga_antt="perigosa_carga_geral")
-            .piso_minimo_antt, Decimal("1028.38"))
+            .piso_minimo_antt, Decimal("1019.58"))
 
     def test_retorno_vazio_obrigatorio_conteiner(self):
-        # A, conteinerizada, 6 eixos: CCD 7,4986, CC 662,01.
+        # A, conteinerizada, 6 eixos: CCD 7,4059, CC 670,15.
         # Ida 600 km + retorno obrigatorio de 600 km:
-        # 600 x 7,4986 + 662,01 + 0,92 x 600 x 7,4986 = 9.300,40
+        # 600 x 7,4059 + 670,15 + 0,92 x 600 x 7,4059 = 9.201,75
         r = calcular_piso_antt(
             600, 6, segmento="conteiner",
             distancia_retorno_vazio_km=600,
             retorno_vazio_obrigatorio=True)
-        self.assertEqual(r.valor_retorno_vazio, Decimal("4139.23"))
-        self.assertEqual(r.piso_minimo_antt, Decimal("9300.40"))
+        self.assertEqual(r.valor_retorno_vazio, Decimal("4088.06"))
+        self.assertEqual(r.piso_minimo_antt, Decimal("9201.75"))
         # Sem obrigatoriedade, a distancia de retorno nao entra.
         sem = calcular_piso_antt(
             600, 6, segmento="conteiner",
             distancia_retorno_vazio_km=600,
             retorno_vazio_obrigatorio=False)
-        self.assertEqual(sem.piso_minimo_antt, Decimal("5161.17"))
+        self.assertEqual(sem.piso_minimo_antt, Decimal("5113.69"))
 
     def test_combinacao_sem_coeficiente_oficial(self):
         for tabela, tipo, eixos in (
@@ -118,7 +118,19 @@ class TestExemplosConferidos(unittest.TestCase):
         ccd, cc, eixos_tabela = obter_coeficientes(
             "A", "carga_geral", 8)
         self.assertEqual((ccd, cc, eixos_tabela),
-                         (Decimal("8.2727"), Decimal("831.66"), 7))
+                         (Decimal("8.1896"), Decimal("841.89"), 7))
+
+    def test_versao_anterior_preservada_e_exemplo_antt(self):
+        # Exemplo divulgado pela ANTT: carga geral, 6 eixos, 500 km
+        # cai de R$ 4.439,28 (SUROC 22/2026) para R$ 4.401,39.
+        novo = calcular_piso_antt(500, 6, segmento="carga_geral")
+        antigo = calcular_piso_antt(500, 6, segmento="carga_geral",
+                                    versao="SUROC-22-2026")
+        self.assertEqual(novo.piso_minimo_antt, Decimal("4401.39"))
+        self.assertEqual(antigo.piso_minimo_antt, Decimal("4439.28"))
+        with self.assertRaises(ValueError):
+            calcular_piso_antt(100, 6, segmento="carga_geral",
+                               versao="INEXISTENTE")
 
     def test_segmento_sem_piso_e_validacoes(self):
         r = calcular_piso_antt(100, 6, segmento="frota_propria")

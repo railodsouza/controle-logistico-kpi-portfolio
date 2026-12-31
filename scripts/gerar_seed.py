@@ -7,7 +7,8 @@ Conteudo gerado:
    operacao, com parametros ILUSTRATIVOS (unidade predominante, fator
    de cubagem, margem minima, metas OTIF/OTD, tolerancias, tarifa
    minima) e coeficientes OFICIAIS do piso minimo ANTT
-   (Portaria SUROC 22/2026), vindos de python/piso_antt.py.
+   (Resolucao ANTT 6.097/2026 vigente e SUROC 22/2026 anterior),
+vindos de python/piso_antt.py.
 2. Os 5 cenarios de validacao historicos (VIG-2026-001..005, nov/2026),
    preservados exatamente: OTD 75%, OTIF 50%, VUC com load factor
    100% e viagem em transito com flags NULL.
@@ -37,11 +38,9 @@ sys.path.insert(
 )
 from precificacao_frete import SEGMENTOS  # noqa: E402
 from piso_antt import (  # noqa: E402
-    COEFICIENTES, EIXOS_TABELA, MAPEAMENTO_SEGMENTO_ANTT,
-    calcular_piso_antt,
-    OBSERVACOES_MAPEAMENTO, TIPOS_CARGA_ANTT, VERSAO_CODIGO,
-    VERSAO_DIESEL_REFERENCIA, VERSAO_FONTE_URL, VERSAO_PORTARIA,
-    VERSAO_RESOLUCAO, VERSAO_VIGENCIA_INICIO,
+    COEFICIENTES_POR_VERSAO, EIXOS_TABELA, MAPEAMENTO_SEGMENTO_ANTT,
+    VERSOES_PISO_ANTT, calcular_piso_antt,
+    OBSERVACOES_MAPEAMENTO, TIPOS_CARGA_ANTT,
 )
 
 SEMENTE = 42
@@ -351,7 +350,7 @@ def gerar_seed():
         "--   1. Dimensoes: 12 segmentos parametrizaveis, tipos de veiculo\n"
         "--      e tipos de operacao (parametros comerciais ILUSTRATIVOS;\n"
         "--      coeficientes do piso sao os OFICIAIS da ANTT, Portaria\n"
-        "--      SUROC 22/2026, em vigor desde 30/09/2026).\n"
+        "--      Resolucao ANTT 6.097/2026 vigente no projeto; SUROC 22/2026 anterior).\n"
         "--   2. Cenarios de validacao VIG-2026-001..005 (nov/2026):\n"
         "--      001 no prazo completa, 002 atrasada, 003 VUC cheio em\n"
         "--      volume (load factor 100%), 004 avaria/falta parcial,\n"
@@ -409,23 +408,26 @@ def gerar_seed():
         "logistica.piso_antt_versao",
         ["codigo_versao", "resolucao", "portaria", "vigencia_inicio",
          "vigencia_fim", "diesel_referencia", "fonte_url", "vigente"],
-        [[sql_str(VERSAO_CODIGO), sql_str(VERSAO_RESOLUCAO),
-          sql_str(VERSAO_PORTARIA), sql_str(VERSAO_VIGENCIA_INICIO),
-          "NULL", str(VERSAO_DIESEL_REFERENCIA),
-          sql_str(VERSAO_FONTE_URL), "TRUE"]],
+        [[sql_str(v["codigo"]), sql_str(v["resolucao"]),
+          sql_str(v["portaria"]), sql_str(v["vigencia_inicio"]),
+          sql_str(v["vigencia_fim"]) if v["vigencia_fim"] else "NULL",
+          str(v["diesel_referencia"]), sql_str(v["fonte_url"]),
+          "TRUE" if v["vigente"] else "FALSE"]
+         for v in VERSOES_PISO_ANTT.values()],
     ))
     coef_linhas = []
-    for tabela, cargas in COEFICIENTES.items():
-        for tipo_carga, valores in cargas.items():
-            for eixos, par in zip(EIXOS_TABELA, valores):
-                if par is None:
-                    continue  # celula em branco na portaria
-                coef_linhas.append([
-                    sql_str(VERSAO_CODIGO), sql_str(tabela),
-                    sql_str(tipo_carga),
-                    sql_str(TIPOS_CARGA_ANTT[tipo_carga]), str(eixos),
-                    str(par[0]), str(par[1]),
-                ])
+    for codigo_versao, coeficientes in COEFICIENTES_POR_VERSAO.items():
+        for tabela, cargas in coeficientes.items():
+            for tipo_carga, valores in cargas.items():
+                for eixos, par in zip(EIXOS_TABELA, valores):
+                    if par is None:
+                        continue  # celula em branco no ato oficial
+                    coef_linhas.append([
+                        sql_str(codigo_versao), sql_str(tabela),
+                        sql_str(tipo_carga),
+                        sql_str(TIPOS_CARGA_ANTT[tipo_carga]), str(eixos),
+                        str(par[0]), str(par[1]),
+                    ])
     linhas.append(insert_em_lotes(
         "logistica.piso_antt_coeficiente",
         ["codigo_versao", "tabela", "tipo_carga", "nome_tipo_carga",

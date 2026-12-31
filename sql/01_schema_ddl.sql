@@ -84,7 +84,7 @@ $$;
 -- de um segmento e um UPDATE nesta tabela, nao uma mudanca de codigo.
 -- Os parametros comerciais do seed sao ILUSTRATIVOS. Ja os coeficientes
 -- do piso minimo sao os OFICIAIS da ANTT (Resolucao 5.867/2020,
--- Anexo II, Portaria SUROC 22/2026, em vigor desde 30/09/2026), nas
+-- Anexo II, Portaria Resolucao ANTT 6.097/2026 vigente no projeto; SUROC 22/2026 anterior), nas
 -- tabelas piso_antt_* abaixo, versionados com fonte e vigencia.
 -- ---------------------------------------------------------------------
 CREATE TABLE logistica.segmento (
@@ -145,7 +145,7 @@ CREATE TABLE logistica.tipo_operacao (
 -- ---------------------------------------------------------------------
 -- Piso minimo de frete ANTT (PNPM-TRC), coeficientes OFICIAIS
 -- versionados. Fonte da versao do seed: Resolucao ANTT 5.867/2020,
--- Anexo II, Portaria SUROC 22/2026, em vigor desde 30/09/2026.
+-- Anexo II, Portaria Resolucao ANTT 6.097/2026 vigente no projeto; SUROC 22/2026 anterior.
 -- Formula: piso = distancia_km x CCD + CC; retorno vazio
 -- obrigatorio = 0,92 x distancia_retorno_km x CCD; pedagio fora do
 -- piso, acrescido como repasse. Tabelas A/B/C/D por contratacao e

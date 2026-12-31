@@ -46,7 +46,7 @@ Tipos de veículo parametrizáveis (`logistica.tipo_veiculo_ref`, com eixos e ca
    - `torreControlePreventiva`: varre viagens em trânsito com SLA vencido ou vencendo e alerta por e-mail, sem realertar a mesma viagem em 24 h.
 3. **Precificação (`python/`)** - Python 3, só biblioteca padrão
    - Parâmetros por segmento (`segmento="granel_liquido"` etc.), quantidade taxável na unidade do segmento (toneladas, m³, litros ou unidades), frete-peso, ad valorem, GRIS, pedágio fechado ou **por eixo x praças** como repasse e imposto sobre a receita líquida.
-   - Tarifa mínima do segmento e comparação com o **piso mínimo oficial da ANTT** (`python/piso_antt.py`, coeficientes versionados da Portaria SUROC nº 22/2026; ver abaixo).
+   - Tarifa mínima do segmento e comparação com o **piso mínimo oficial da ANTT** (`python/piso_antt.py`, coeficientes versionados da Resolução ANTT nº 6.097/2026; ver abaixo).
    - Trava comercial por **margem mínima de contribuição do segmento** (ex.: 15% carga geral, 20% carga perigosa): abaixo disso o status é `BLOQUEADO`. Não é break-even - break-even seria margem de 0%.
 4. **Dashboard (`docs/`)** - HTML/CSS/JS puro, sem dependência paga
    - `docs/index.html`: gráficos de OTIF/OTD por segmento contra a meta, resumo mensal, tabela completa de KPIs e simulador interativo de precificação com comparação ao piso mínimo oficial da ANTT por tabela, tipo de carga, eixos e retorno vazio.
@@ -143,7 +143,7 @@ controle-logistico-kpi-portfolio/
 
 ### Piso mínimo oficial da ANTT
 
-Os coeficientes são os do **Anexo II da Resolução ANTT nº 5.867/2020**, reajustados pela **Portaria SUROC nº 22, de 28/09/2026, em vigor desde 30/09/2026** (diesel S10 de referência de R$ 7,33/litro). Fonte oficial: [ANTTlegis - Portaria SUROC nº 22/2026](https://anttlegis.antt.gov.br/action/UrlPublicasAction.php?acao=abrirAtoPublico&sgl_tipo=POR&num_ato=00000022&seq_ato=000&vlr_ano=2026&sgl_orgao=SUROC/ANTT/MT). A cobertura transcrita é completa: **tabelas A, B, C e D x 12 tipos de carga x eixos 2, 3, 4, 5, 6, 7 e 9**, com **272 combinações com coeficiente** e 64 células em branco na portaria. Célula em branco significa combinação não utilizada para aquele tipo de carga: o código e o SQL retornam explicitamente sem coeficiente, nunca um piso interpolado ou inventado.
+Os coeficientes vigentes neste projeto são os do **Anexo II da Resolução ANTT nº 5.867/2020**, com redação da **Resolução ANTT nº 6.097, de 30/12/2026** (DOU de 31/12/2026, edição 246, seção 1, página 437), adotada aqui em 31/12/2026 por decisão do mantenedor. A vigência legal é após 3 dias úteis da publicação (a ANTT anunciou 06/01/2027; confirme na calculadora oficial). Fonte oficial: [DOU - Resolução ANTT nº 6.097/2026](https://www.in.gov.br/web/dou/-/resolucao-antt-n-6.097-de-30-de-dezembro-de-2026-753676838). A versão anterior, **Portaria SUROC nº 22/2026** (vigência 30/09/2026 a 05/01/2027), fica preservada para cálculo histórico com `versao="SUROC-22-2026"` no Python e nas tabelas versionadas do SQL. A cobertura transcrita de cada versão é completa: **tabelas A, B, C e D x 12 tipos de carga x eixos 2, 3, 4, 5, 6, 7 e 9**, com **272 combinações com coeficiente** e 64 células em branco no ato. Célula em branco significa combinação não utilizada para aquele tipo de carga: o código e o SQL retornam explicitamente sem coeficiente, nunca um piso interpolado ou inventado.
 
 Fórmula oficial: `piso = distância_km x CCD + CC`. Quando o retorno vazio é obrigatório, soma-se `0,92 x distância_retorno_km x CCD`. **Pedágio não integra o piso** e entra por fora, como repasse; lucro, tributos, taxas, administração e movimentações complementares também ficam fora. As tabelas são: **A** composição veicular ou caminhão simples; **B** apenas unidade de tração; **C** A em operação de alto desempenho; **D** B em alto desempenho. Eixos são os da composição, suspensos ou não; número de eixos sem coluna usa a coluna imediatamente inferior ou, se não houver, a superior.
 
@@ -164,7 +164,7 @@ Mapeamento padrão dos 12 segmentos do projeto para o tipo de carga oficial:
 | Frota própria | - | A PNPM-TRC não se aplica ao transporte de carga própria. |
 | TAC / agregado | - | Contratos de TAC-agregado são excluídos; TAC independente em lotação deve informar o tipo de carga da operação. |
 
-Nos segmentos sem piso automático, o cálculo só acontece se o usuário informar `tipo_carga_antt` explicitamente, assumindo que a operação concreta é lotação remunerada enquadrada na norma. Para atualizar na próxima portaria, substitua os coeficientes e metadados em `python/piso_antt.py`, rode `scripts/gerar_seed.py` para o SQL acompanhar e exporte o dashboard. **Confira a [calculadora oficial da ANTT](https://calculadorafrete.antt.gov.br/) antes de contratar: os coeficientes mudam por portaria.** Atenção à troca já publicada: a Resolução ANTT nº 6.097/2026, de 30/12/2026 e publicada em 31/12/2026, altera o Anexo II e entra em vigor após 3 dias úteis da publicação; até a versão deste repositório ser trocada, os coeficientes exibidos continuam sendo os da Portaria SUROC nº 22/2026.
+Nos segmentos sem piso automático, o cálculo só acontece se o usuário informar `tipo_carga_antt` explicitamente, assumindo que a operação concreta é lotação remunerada enquadrada na norma. Para atualizar na próxima portaria, substitua os coeficientes e metadados em `python/piso_antt.py`, rode `scripts/gerar_seed.py` para o SQL acompanhar e exporte o dashboard. **Confira a [calculadora oficial da ANTT](https://calculadorafrete.antt.gov.br/) antes de contratar: os coeficientes mudam por portaria.**
 
 ### KPIs de entrega (SQL)
 
@@ -191,7 +191,7 @@ O seed tem duas partes declaradas: os **5 cenários de validação** históricos
 - **Lucro bruto** = receita bruta - custo operacional total - imposto.
 - **Status**: `APROVADO` se margem >= margem mínima do segmento (borda incluída), senão `BLOQUEADO`. A decisão usa a margem sem arredondamento. Sem `segmento=`, vale o comportamento histórico (carga geral, margem de 15%, sem tarifa mínima imposta).
 - **Tarifa mínima**: a do segmento é aplicada automaticamente quando o segmento é informado (na unidade dele: R$/ton-km, R$/m³-km, R$/litro-km ou R$/unidade-km); `tarifa_minima_por_unidade_km` sobrescreve por cotação.
-- **Piso mínimo oficial da ANTT**: `piso = distância x CCD + CC`, mais retorno vazio obrigatório quando aplicável, com coeficientes da Portaria SUROC nº 22/2026 por tabela A/B/C/D, tipo de carga e eixos. A comparação usa a receita líquida de repasses, sem pedágio. O resultado traz `piso_minimo_antt`, `diferenca_para_piso` em reais, `percentual_sobre_piso`, `status_piso` (`ACIMA_DO_PISO_ANTT`, `ABAIXO_DO_PISO_ANTT`, `SEM_PISO_ANTT_APLICAVEL`, `SEM_COEFICIENTE_OFICIAL` ou `SEM_EIXOS_PARA_PISO`), tabela, tipo de carga, eixos da tabela, CCD, CC, valor do retorno vazio e versão dos coeficientes.
+- **Piso mínimo oficial da ANTT**: `piso = distância x CCD + CC`, mais retorno vazio obrigatório quando aplicável, com coeficientes da Resolução ANTT nº 6.097/2026 por tabela A/B/C/D, tipo de carga e eixos. A comparação usa a receita líquida de repasses, sem pedágio. O resultado traz `piso_minimo_antt`, `diferenca_para_piso` em reais, `percentual_sobre_piso`, `status_piso` (`ACIMA_DO_PISO_ANTT`, `ABAIXO_DO_PISO_ANTT`, `SEM_PISO_ANTT_APLICAVEL`, `SEM_COEFICIENTE_OFICIAL` ou `SEM_EIXOS_PARA_PISO`), tabela, tipo de carga, eixos da tabela, CCD, CC, valor do retorno vazio e versão dos coeficientes.
 - Dinheiro é sempre `Decimal`; entradas `float`/`str`/`int` são convertidas via `str` e validadas (distância e tarifa > 0, pesos/valores/custos/pedágio >= 0 com quantidade taxável > 0, eixos entre 1 e 12, alíquota de imposto entre 0 e < 1, segmento e unidade conhecidos).
 
 ## Como rodar
@@ -240,13 +240,38 @@ Abra `docs/index.html` no navegador ou acesse o dashboard publicado em https://r
 
 O CI está ativo no GitHub Actions: o workflow `.github/workflows/ci.yml` roda os testes Python, o exemplo executável e sobe um PostgreSQL de serviço para aplicar `sql/01` a `sql/03`, consultar as views e conferir as regras dos cenários de validação (em trânsito com flags `NULL`, VUC com load factor 100%, resumo de nov/2026 com OTD 75% e OTIF 50%) e a validação de CPF/CNPJ.
 
+## Pedágio online por origem e destino, frete e ICMS
+
+`python/pedagio.py` traz o adaptador de provedores com interface única
+(origem, destino, eixos, data -> distância, praças/pórticos e total):
+**Simples API** com chave em variável de ambiente `SIMPLES_API_KEY`
+(pedágio por coordenadas, eixos 2 a 9, free flow, em torno de
+R$ 0,10 por rota no avulso), **proxy corporativo configurável** para
+contratos como o da TNS QualP (qualp.com.br, API paga para empresas,
+sem preço público) via `PEDAGIO_PROXY_URL`, e **modo manual** por
+praças como fallback sem chave. CalcularPedagio e Extratta seguem o
+mesmo padrão de chave/plano e entram pelo proxy. Avaliação completa
+e exemplo de proxy mínimo em [docs/proxy-pedagio.md](docs/proxy-pedagio.md).
+
+O dashboard é estático e não guarda chave: o simulador aceita origem,
+destino e a URL opcional do seu proxy; sem proxy, usa distância e
+praças informadas, deixando o modo claro na tela.
+
+`python/operacao.py` fecha a conta: distância, piso ANTT, pedágio
+detalhado, vale-pedágio, frete, **ICMS parametrizável** (interna x
+interestadual por UF, crédito presumido opcional, gross-up quando o
+preço é líquido), total ao cliente e margem sobre a receita líquida
+de repasses. As alíquotas são parâmetros com exemplos documentados,
+não tabela oficial: regime do transportador e do tomador mudam a
+conta e isto não é orientação fiscal.
+
 ## Limitações e LGPD
 
 - **Dados pessoais**: `motorista.cpf` e `motorista.cnh` são dados pessoais e `cliente.cnpj` identifica a empresa. O acesso deve ser restrito a quem opera a frota; as views analíticas não expõem CPF/CNPJ/CNH. Em produção, avalie mascaramento, criptografia em repouso, row-level security, registro de acesso e prazo de retenção. O seed usa apenas documentos fictícios, com dígitos verificadores válidos para passar nos CHECKs.
 - Os `CHECK`s de CPF/CNPJ validam formato **e dígitos verificadores** (funções `logistica.valida_cpf`/`valida_cnpj`, módulo 11, rejeitando dígitos repetidos). Isso não comprova existência nem situação cadastral. Placa valida formato.
 - Quantidades pedida/entregue são opcionais para não travar legado; sem elas, o OTIF depende só da flag de avaria/falta. Se há `qtd_pedida` e falta `qtd_entregue`, o OTIF é 0 (in-full não confirmado).
 - `custo_frota` guarda um lançamento consolidado por viagem (`UNIQUE(id_viagem)`); rateios por trecho ou por nota exigiriam outra tabela. Uma viagem tem um segmento e um tipo de operação: cargas mistas de segmentos diferentes pediriam itens de viagem.
-- Parâmetros comerciais de segmento e tarifas mínimas do seed são **ilustrativos** e não substituem tabela comercial, apólice nem cálculo tributário do regime real. Já os coeficientes do piso são os oficiais da Portaria SUROC nº 22/2026, em vigor desde 30/09/2026; como eles mudam por portaria, confira a calculadora oficial da ANTT antes de contratar e atualize a versão quando uma nova tabela entrar em vigor. O enquadramento concreto da operação (lotação, tipo de carga, tabela A/B/C/D e retorno vazio obrigatório) continua sendo responsabilidade de quem contrata.
+- Parâmetros comerciais de segmento e tarifas mínimas do seed são **ilustrativos** e não substituem tabela comercial, apólice nem cálculo tributário do regime real. Já os coeficientes do piso são os oficiais da Resolução ANTT nº 6.097/2026, vigente neste projeto, com a SUROC nº 22/2026 preservada como versão anterior; como eles mudam por portaria, confira a calculadora oficial da ANTT antes de contratar e atualize a versão quando uma nova tabela entrar em vigor. O enquadramento concreto da operação (lotação, tipo de carga, tabela A/B/C/D e retorno vazio obrigatório) continua sendo responsabilidade de quem contrata.
 - A operação simulada do seed é gerada por regras simples (probabilidades de atraso/avaria e margens por segmento): serve para demonstrar as views e o dashboard, não para inferir desempenho de mercado. Nos segmentos com piso aplicável, receita e custo simulados são ancorados no piso oficial vigente, com uma minoria de viagens abaixo de propósito para demonstrar o KPI de conformidade. Como parte do seed é anterior a 30/09/2026, a versão vigente funciona como régua de demonstração de todas as viagens simuladas, sem conclusão jurídica retroativa.
 - No Apps Script, o timestamp de baixa é o momento da edição na planilha, não um comprovante de entrega assinado; para auditoria forte, combine com canhoto/CT-e.
 
