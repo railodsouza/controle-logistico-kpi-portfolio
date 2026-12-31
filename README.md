@@ -94,7 +94,7 @@ python3 -m unittest discover -s tests -v      # testes do motor
 
 ## CI
 
-O workflow de CI (`.github/workflows/ci.yml`, ainda não enviado: o GitHub App do Muse não tem a permissão **Workflows**, e o envio retorna `403 Resource not accessible by integration`. Para ativar, o dono da conta precisa conceder a permissão de workflows à instalação do app em github.com/settings/installations, ou criar o arquivo `.github/workflows/ci.yml` pela interface web do repositório com o conteúdo preparado) roda os testes Python, o exemplo executável e sobe um PostgreSQL de serviço para aplicar `sql/01` a `sql/03`, consultar as duas views e conferir as regras do seed (em trânsito com flags `NULL`, VUC com load factor 100%, resumo com OTD 75% e OTIF 50%).
+O CI está ativo no GitHub Actions: o workflow `.github/workflows/ci.yml` roda os testes Python, o exemplo executável e sobe um PostgreSQL de serviço para aplicar `sql/01` a `sql/03`, consultar as duas views e conferir as regras do seed (em trânsito com flags `NULL`, VUC com load factor 100%, resumo com OTD 75% e OTIF 50%).
 
 ## Limitações e LGPD
 
