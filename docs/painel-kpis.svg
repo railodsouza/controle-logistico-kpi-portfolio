@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Segoe UI, Arial, sans-serif">
+<rect width="1280" height="720" fill="#0d1b2a"/><rect width="1280" height="8" fill="#2dd4bf"/>
+<text x="48" y="72" font-size="40" font-weight="bold" fill="#f0f6fa">Controle Logístico - KPIs da torre</text>
+<text x="48" y="112" font-size="22" fill="#94b2c7">Saída real das views SQL sobre o seed de exemplo (nov/2026, 4 viagens entregues)</text>
+<rect x="48" y="140" width="281" height="150" rx="16" fill="#162a3f"/><rect x="48" y="140" width="281" height="6" fill="#2dd4bf"/>
+<text x="68" y="188" font-size="19" font-weight="bold" fill="#94b2c7">OTIF</text>
+<text x="68" y="238" font-size="38" font-weight="bold" fill="#f0f6fa">50%</text>
+<text x="68" y="270" font-size="17" fill="#94b2c7">no prazo e completo</text>
+<rect x="349" y="140" width="281" height="150" rx="16" fill="#162a3f"/><rect x="349" y="140" width="281" height="6" fill="#f5a623"/>
+<text x="369" y="188" font-size="19" font-weight="bold" fill="#94b2c7">OTD</text>
+<text x="369" y="238" font-size="38" font-weight="bold" fill="#f0f6fa">75%</text>
+<text x="369" y="270" font-size="17" fill="#94b2c7">entregas no prazo</text>
+<rect x="650" y="140" width="281" height="150" rx="16" fill="#162a3f"/><rect x="650" y="140" width="281" height="6" fill="#2dd4bf"/>
+<text x="670" y="188" font-size="19" font-weight="bold" fill="#94b2c7">LOAD FACTOR</text>
+<text x="670" y="238" font-size="38" font-weight="bold" fill="#f0f6fa">93,53%</text>
+<text x="670" y="270" font-size="17" fill="#94b2c7">média das entregues</text>
+<rect x="951" y="140" width="281" height="150" rx="16" fill="#162a3f"/><rect x="951" y="140" width="281" height="6" fill="#f5a623"/>
+<text x="971" y="188" font-size="19" font-weight="bold" fill="#94b2c7">CUSTO/KM</text>
+<text x="971" y="238" font-size="38" font-weight="bold" fill="#f0f6fa">R$ 8,38</text>
+<text x="971" y="270" font-size="17" fill="#94b2c7">média das entregues</text>
+<text x="48" y="352" font-size="24" font-weight="bold" fill="#f0f6fa">Load factor por viagem entregue (%)</text>
+<text x="48" y="400" font-size="20" fill="#f0f6fa">VIG-2026-001</text>
+<rect x="300" y="382" width="760" height="22" rx="8" fill="#162a3f"/>
+<rect x="300" y="382" width="679" height="22" rx="8" fill="#2dd4bf"/>
+<text x="1078" y="400" font-size="20" font-weight="bold" fill="#f5a623">89,47%</text>
+<text x="48" y="452" font-size="20" fill="#f0f6fa">VIG-2026-002</text>
+<rect x="300" y="434" width="760" height="22" rx="8" fill="#162a3f"/>
+<rect x="300" y="434" width="665" height="22" rx="8" fill="#2dd4bf"/>
+<text x="1078" y="452" font-size="20" font-weight="bold" fill="#f5a623">87,50%</text>
+<text x="48" y="504" font-size="20" fill="#f0f6fa">VIG-2026-003</text>
+<rect x="300" y="486" width="760" height="22" rx="8" fill="#162a3f"/>
+<rect x="300" y="486" width="760" height="22" rx="8" fill="#2dd4bf"/>
+<text x="1078" y="504" font-size="20" font-weight="bold" fill="#f5a623">100%</text>
+<text x="48" y="556" font-size="20" fill="#f0f6fa">VIG-2026-004</text>
+<rect x="300" y="538" width="760" height="22" rx="8" fill="#162a3f"/>
+<rect x="300" y="538" width="738" height="22" rx="8" fill="#2dd4bf"/>
+<text x="1078" y="556" font-size="20" font-weight="bold" fill="#f5a623">97,14%</text>
+<text x="48" y="692" font-size="17" fill="#94b2c7">Dados fictícios do seed - views vw_kpi_viagens e vw_kpi_resumo_periodo; viagem em trânsito fora dos KPIs</text></svg>

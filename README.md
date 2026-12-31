@@ -1,5 +1,9 @@
 # Sistema de Controle Logístico & Precificação (SCL)
 
+[![CI](https://github.com/railodsouza/controle-logistico-kpi-portfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/railodsouza/controle-logistico-kpi-portfolio/actions/workflows/ci.yml)
+
+![Painel de KPIs da torre de controle gerado das views sobre o seed de exemplo](docs/painel-kpis.svg)
+
 Portfólio de **controladoria logística, governança de SLA e precificação de frete**: modelo relacional auditável em PostgreSQL, automação de torre de controle em Apps Script e motor de precificação em Python orientado à margem. Substitui planilhas operacionais descentralizadas por regras explícitas e testadas.
 
 ## Arquitetura
@@ -104,6 +108,28 @@ O CI está ativo no GitHub Actions: o workflow `.github/workflows/ci.yml` roda o
 - `custo_frota` guarda um lançamento consolidado por viagem (`UNIQUE(id_viagem)`); rateios por trecho ou por nota exigiriam outra tabela.
 - Na precificação, ad valorem, GRIS e imposto são alíquotas parametrizadas e simplificadas: não substituem tabela comercial, apólice nem cálculo tributário do regime real.
 - No Apps Script, o timestamp de baixa é o momento da edição na planilha, não um comprovante de entrega assinado; para auditoria forte, combine com canhoto/CT-e.
+
+## Estudo de caso
+
+**Problema.** Torre de controle operada em planilhas descentralizadas gera
+três cegueiras: ninguém sabe o OTIF real, o custo por km de cada viagem só
+aparece no fechamento e a precificação do frete é feita sem margem mínima
+explícita. Na minha experiência como supervisor de torre de controle
+multirregional (cerca de 120 veículos, 14 bases, 35.000 m³/mês), com
+auditoria de fretes e SLA de transportadoras, essas três perguntas eram
+recorrentes e as respostas dependiam de quem montava a planilha.
+
+**Decisão.** Substituir a planilha por regras explícitas e testadas:
+modelo relacional auditável em PostgreSQL com OTIF/OTD, load factor e
+custo/km em views; baixa de entrega com timestamp na torre em Apps Script;
+e motor de precificação em Python orientado à margem, com margem calculada
+sobre a receita líquida de repasses para o pedágio não diluir o indicador.
+
+**Resultado.** Um recorte executável e testado dessas regras: schema, seed
+e views rodam de ponta a ponta no CI, com 30 testes do motor de
+precificação. Os dados do repositório são fictícios e servem para
+demonstrar o cálculo, não são resultados de uma operação real. O painel no
+topo mostra a saída real das views sobre esse seed.
 
 ## Licença
 
