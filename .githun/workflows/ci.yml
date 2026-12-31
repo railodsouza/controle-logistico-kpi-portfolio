@@ -1,0 +1,116 @@
+name: CI
+
+"on":
+  push:
+  pull_request:
+
+jobs:
+  testes-e-sql:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: scl
+          POSTGRES_PASSWORD: scl
+          POSTGRES_DB: scl
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: scl
+      PGPASSWORD: scl
+      PGDATABASE: scl
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Testes do motor de precificacao
+        run: python -m unittest discover -s tests -v
+
+      - name: Exemplo executavel de precificacao
+        run: python python/precificacao_frete.py
+
+      - name: Instalar cliente PostgreSQL
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Aplicar schema, seed e views
+        run: |
+          psql -v ON_ERROR_STOP=1 -f sql/01_schema_ddl.sql
+          psql -v ON_ERROR_STOP=1 -f sql/02_seed_dados.sql
+          psql -v ON_ERROR_STOP=1 -f sql/03_views_analiticas.sql
+
+      - name: Consultar as views de KPI
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "
+            SELECT codigo_viagem, status_conferido, flag_otd, flag_otif,
+                   load_factor_percentual, custo_total_viagem, custo_por_km
+            FROM logistica.vw_kpi_viagens
+            ORDER BY codigo_viagem;"
+          psql -v ON_ERROR_STOP=1 -c "
+            SELECT * FROM logistica.vw_kpi_resumo_periodo ORDER BY mes;"
+
+      - name: Conferir regras dos KPIs no seed
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            -- Em transito nao conta como falha: flags NULL
+            IF EXISTS (SELECT 1 FROM logistica.vw_kpi_viagens
+                       WHERE codigo_viagem = 'VIG-2026-005'
+                         AND (flag_otd IS NOT NULL OR flag_otif IS NOT NULL)) THEN
+              RAISE EXCEPTION 'viagem em transito deveria ter flags NULL';
+            END IF;
+            -- VUC cheio em volume: load factor 100%
+            IF NOT EXISTS (SELECT 1 FROM logistica.vw_kpi_viagens
+                           WHERE codigo_viagem = 'VIG-2026-003'
+                             AND load_factor_percentual = 100.00) THEN
+              RAISE EXCEPTION 'load factor do VUC deveria ser 100%%';
+            END IF;
+            -- Resumo do seed: 4 entregues, OTD 75%, OTIF 50%
+            IF NOT EXISTS (SELECT 1 FROM logistica.vw_kpi_resumo_periodo
+                           WHERE viagens_entregues = 4
+                             AND otd_percentual = 75.00
+                             AND otif_percentual = 50.00) THEN
+              RAISE EXCEPTION 'resumo mensal fora do esperado';
+            END IF;
+          END $$;
+          SQL
+
+      - name: Conferir validacao de CPF/CNPJ (digitos verificadores)
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT logistica.valida_cpf('111.222.333-96') THEN
+              RAISE EXCEPTION 'CPF valido rejeitado';
+            END IF;
+            IF logistica.valida_cpf('111.222.333-44') THEN
+              RAISE EXCEPTION 'CPF com digito errado aceito';
+            END IF;
+            IF logistica.valida_cpf('111.111.111-11') THEN
+              RAISE EXCEPTION 'CPF repetido aceito';
+            END IF;
+            IF NOT logistica.valida_cnpj('11.222.333/0001-81') THEN
+              RAISE EXCEPTION 'CNPJ valido rejeitado';
+            END IF;
+            IF logistica.valida_cnpj('11.222.333/0001-44') THEN
+              RAISE EXCEPTION 'CNPJ com digito errado aceito';
+            END IF;
+            IF logistica.valida_cnpj('11.111.111/1111-11') THEN
+              RAISE EXCEPTION 'CNPJ repetido aceito';
+            END IF;
+          END $$;
+          SQL
