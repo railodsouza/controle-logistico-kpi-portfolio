@@ -56,8 +56,32 @@
   .status{font-size:20px;font-weight:800}
   .rodape{color:var(--muted);font-size:13px;padding:0 5vw 36px;max-width:1000px}
   a{color:var(--teal)}
+  h3{margin:22px 0 8px;font-size:17px}
+  h3:first-of-type{margin-top:6px}
+  ul{margin:8px 0;padding-left:22px}
+  li{margin:5px 0}
+  /* Abas */
+  .abas{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;
+        scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+  .aba{flex:1 0 auto;min-height:48px;padding:12px 18px;border-radius:12px;
+       border:1px solid var(--borda);background:var(--card);
+       color:var(--muted);font:inherit;font-size:15px;font-weight:700;
+       cursor:pointer;white-space:nowrap}
+  .aba:hover{color:var(--texto);border-color:var(--teal)}
+  .aba[aria-selected="true"]{background:var(--teal);color:#06231f;
+       border-color:var(--teal)}
+  .aba:focus-visible{outline:3px solid var(--ambar);outline-offset:2px}
+  .painel{display:grid;gap:22px}
+  .painel[hidden]{display:none}
+  .filtro-antt{max-width:420px;margin:16px 0}
+  td.esquerda,th.esquerda{text-align:left}
   @media (max-width:720px){
     .barra-linha{grid-template-columns:130px 1fr 105px;font-size:12px}
+    main{padding:16px 4vw 40px}
+    section{padding:16px}
+    .abas{margin:0 -4vw;padding:4px 4vw 8px}
+    .aba{flex:0 0 auto;padding:12px 14px;font-size:14px}
+    .card .valor{font-size:26px;overflow-wrap:anywhere}
   }
 </style>
 </head>
@@ -73,8 +97,38 @@
   Dados de exemplo, não de uma operação real.</p>
 </header>
 <main>
-  <div class="cards" id="cards"></div>
+  <div class="abas" role="tablist" aria-label="Seções do dashboard">
+    <button type="button" class="aba" role="tab" id="aba-visao-geral"
+            aria-controls="painel-visao-geral" aria-selected="true"
+            data-aba="visao-geral">Visão geral</button>
+    <button type="button" class="aba" role="tab" id="aba-segmentos"
+            aria-controls="painel-segmentos" aria-selected="false"
+            tabindex="-1" data-aba="segmentos">Por segmento</button>
+    <button type="button" class="aba" role="tab" id="aba-simulador"
+            aria-controls="painel-simulador" aria-selected="false"
+            tabindex="-1" data-aba="simulador">Simulador de operação</button>
+    <button type="button" class="aba" role="tab" id="aba-tabela-antt"
+            aria-controls="painel-tabela-antt" aria-selected="false"
+            tabindex="-1" data-aba="tabela-antt">Tabela ANTT</button>
+    <button type="button" class="aba" role="tab" id="aba-metodologia"
+            aria-controls="painel-metodologia" aria-selected="false"
+            tabindex="-1" data-aba="metodologia">Metodologia</button>
+  </div>
 
+  <div class="painel" role="tabpanel" id="painel-visao-geral"
+       aria-labelledby="aba-visao-geral" tabindex="0"
+       data-painel="visao-geral">
+    <div class="cards" id="cards"></div>
+
+    <section>
+      <h2>Resumo mensal</h2>
+      <div class="rolagem"><table id="tabela-meses"></table></div>
+    </section>
+  </div>
+
+  <div class="painel" role="tabpanel" id="painel-segmentos"
+       aria-labelledby="aba-segmentos" tabindex="0" hidden
+       data-painel="segmentos">
   <section>
     <h2>OTIF por segmento (barra) contra a meta configurada (traço branco)</h2>
     <div id="grafico-otif"></div>
@@ -83,11 +137,6 @@
   <section>
     <h2>OTD por segmento contra a meta configurada</h2>
     <div id="grafico-otd"></div>
-  </section>
-
-  <section>
-    <h2>Resumo mensal</h2>
-    <div class="rolagem"><table id="tabela-meses"></table></div>
   </section>
 
   <section>
@@ -105,9 +154,13 @@
     <a href="https://calculadorafrete.antt.gov.br/">calculadora oficial
     da ANTT</a> antes de contratar: os coeficientes mudam por portaria.</p>
   </section>
+  </div>
 
+  <div class="painel" role="tabpanel" id="painel-simulador"
+       aria-labelledby="aba-simulador" tabindex="0" hidden
+       data-painel="simulador">
   <section>
-    <h2>Simulador de precificação por segmento</h2>
+    <h2>Simulador de operação e precificação por segmento</h2>
     <p class="sub">Mesmas regras do motor Python
     (<code>python/precificacao_frete.py</code>): quantidade taxável na
     unidade do segmento, tarifa mínima do segmento, ad valorem, GRIS,
@@ -220,6 +273,143 @@
     <div class="cards resultado" id="resultado"></div>
     <p class="sub" id="detalhe-resultado"></p>
   </section>
+  </div>
+
+  <div class="painel" role="tabpanel" id="painel-tabela-antt"
+       aria-labelledby="aba-tabela-antt" tabindex="0" hidden
+       data-painel="tabela-antt">
+  <section>
+    <h2>Tabela ANTT - coeficientes vigentes do piso mínimo</h2>
+    <p class="sub" id="antt-fonte">Coeficientes oficiais da Resolução ANTT
+    nº 5.867/2020, Anexo II, com redação da Resolução ANTT nº 6.097, de
+    30 de dezembro de 2026 (DOU 31/12/2026), vigência desde 06/01/2027
+    neste projeto. Piso = distância x CCD + CC, mais 0,92 x distância de
+    retorno x CCD quando o retorno vazio é obrigatório. O pedágio é
+    repasse e não integra o piso. Confira a
+    <a href="https://calculadorafrete.antt.gov.br/">calculadora oficial
+    da ANTT</a> antes de contratar: os coeficientes mudam por portaria.</p>
+    <label class="filtro-antt">Tabela de coeficientes
+      <select id="filtro-tabela-antt">
+        <option value="A">A - composição ou caminhão simples</option>
+        <option value="B">B - apenas unidade de tração</option>
+        <option value="C">C - A em alto desempenho</option>
+        <option value="D">D - B em alto desempenho</option>
+      </select>
+    </label>
+    <div class="rolagem"><table id="tabela-coeficientes-antt"></table></div>
+    <p class="sub">CCD é o coeficiente de custo de deslocamento
+    (R$/km) e CC o coeficiente de custo de carga e descarga (R$), por
+    tipo de carga oficial e número de eixos (2, 3, 4, 5, 6, 7 e 9).
+    Combinação sem coeficiente oficial não gera piso inventado: o
+    simulador sinaliza a ausência. Veículo com eixos fora da tabela usa
+    a coluna inferior mais próxima, ou a superior se não houver
+    inferior.</p>
+    <h3>Mapeamento dos segmentos para o tipo de carga oficial</h3>
+    <div class="rolagem"><table id="tabela-mapeamento-antt"></table></div>
+    <p class="sub">O mapeamento é o padrão do segmento; no simulador, o
+    tipo de carga oficial pode ser trocado quando a operação concreta
+    pedir outro enquadramento. Segmentos sem piso automático só calculam
+    piso se o tipo de carga for informado explicitamente.</p>
+  </section>
+  </div>
+
+  <div class="painel" role="tabpanel" id="painel-metodologia"
+       aria-labelledby="aba-metodologia" tabindex="0" hidden
+       data-painel="metodologia">
+  <section>
+    <h2>Metodologia</h2>
+    <h3>Fórmulas dos KPIs</h3>
+    <ul>
+      <li><strong>OTD</strong> (on-time delivery) = entregas no prazo /
+      viagens entregues. Viagem em trânsito não entra no denominador.</li>
+      <li><strong>OTIF</strong> (on-time in-full) = entregas no prazo, sem
+      avaria/falta e com quantidade entregue igual à pedida / viagens
+      entregues. Sem quantidades lançadas, vale a flag de avaria/falta;
+      pedido sem quantidade entregue não confirma o in-full. As versões
+      com tolerância aplicam a tolerância de atraso (horas) e de falta
+      (%) configurada para o segmento.</li>
+      <li><strong>Load factor</strong> = maior ocupação entre peso,
+      cubagem e quantidade, cada uma contra a sua capacidade do veículo,
+      x 100. É a dimensão que limita o veículo.</li>
+      <li><strong>Custo/km</strong> = custo total da viagem (combustível,
+      pedágio, manutenção e custo fixo alocado) / distância. Sem
+      lançamento de custo, o valor é desconhecido (não entra como
+      zero).</li>
+      <li><strong>Margem média realizada</strong> = (receita do frete -
+      custo total) / receita, nas viagens com receita e custo
+      lançados.</li>
+      <li>Os cards da visão geral ponderam OTIF, OTD e load factor pelas
+      viagens entregues de cada segmento; as metas comparadas nos
+      gráficos são as configuradas por segmento.</li>
+    </ul>
+    <h3>Fórmulas do simulador de operação</h3>
+    <ul>
+      <li><strong>Quantidade taxável</strong> na unidade do segmento:
+      kg vira toneladas taxáveis (maior entre peso real e cubagem x
+      fator de cubagem do segmento, dividido por 1.000); m³ usa a maior
+      entre cubagem, peso convertido pelo fator e quantidade; litros usa
+      a quantidade ou cubagem x 1.000; unidades usa a quantidade.</li>
+      <li><strong>Receita líquida de repasses</strong> = frete-peso
+      (quantidade taxável x distância x tarifa, respeitada a tarifa
+      mínima do segmento) + ad valorem + GRIS sobre o valor da
+      mercadoria.</li>
+      <li><strong>Pedágio</strong> = pedágio por eixo x eixos x praças
+      (modo manual) ou o total das praças/pórticos do proxy online. É
+      vale-pedágio, repasse destacado: entra no total ao cliente, fora
+      do piso ANTT e fora do denominador da margem.</li>
+      <li><strong>Piso mínimo ANTT</strong> = distância x CCD + CC da
+      tabela (A, B, C ou D), tipo de carga oficial e eixos escolhidos,
+      mais 0,92 x distância de retorno x CCD quando o retorno vazio é
+      obrigatório. A comparação é contra a receita líquida de
+      repasses.</li>
+      <li><strong>ICMS</strong> parametrizável: alíquota interna quando
+      origem e destino estão na mesma UF, interestadual caso contrário,
+      com crédito presumido opcional e gross-up quando o preço
+      informado é líquido de ICMS. <strong>Total ao cliente</strong> =
+      frete bruto + vale-pedágio.</li>
+      <li><strong>Margem de contribuição</strong> = lucro / receita
+      líquida de repasses; o status é APROVADO quando a margem atinge a
+      margem mínima do segmento e BLOQUEADO abaixo dela.</li>
+    </ul>
+    <h3>Premissas</h3>
+    <ul>
+      <li>Os números vêm das views SQL (<code>vw_kpi_segmento</code> e
+      <code>vw_kpi_resumo_periodo</code>) sobre o seed fictício do
+      repositório: 90 dias de operação simulada (ago-out/2026) mais os
+      cenários de validação. Dados de exemplo, não de uma operação
+      real.</li>
+      <li>Metas, tolerâncias, fator de cubagem, alíquotas de ad valorem
+      e GRIS, tarifa mínima e margem mínima são parâmetros por segmento
+      (ilustrativos no seed), não tabela comercial de nenhuma
+      transportadora.</li>
+      <li>Os coeficientes do piso são os oficiais da Resolução ANTT
+      nº 6.097/2026, vigentes neste projeto, aplicados como régua de
+      demonstração a todas as viagens simuladas, inclusive as anteriores
+      a 30/09/2026, sem conclusão jurídica retroativa.</li>
+      <li>As alíquotas de ICMS do simulador são parâmetros editáveis com
+      exemplos; regime do transportador e do tomador mudam a conta e
+      isto não é orientação fiscal.</li>
+    </ul>
+    <h3>Limites</h3>
+    <ul>
+      <li>A operação simulada é gerada por regras simples (probabilidades
+      de atraso/avaria e margens por segmento): demonstra o cálculo, não
+      mede desempenho de mercado.</li>
+      <li>Segmentos sem piso automático (fracionado, e-commerce/last
+      mile, frota própria e TAC/agregado) não entram na contagem
+      "abaixo do piso ANTT"; o enquadramento concreto da operação
+      (lotação, tipo de carga, tabela e retorno vazio) é
+      responsabilidade de quem contrata.</li>
+      <li>Combinação de tabela, tipo de carga e eixos sem coeficiente
+      oficial não gera piso inventado. Confira a
+      <a href="https://calculadorafrete.antt.gov.br/">calculadora
+      oficial da ANTT</a> antes de contratar.</li>
+      <li>Sem proxy próprio de pedágio, distância e praças são as
+      informadas manualmente; nenhuma chave fica nesta página
+      pública.</li>
+    </ul>
+  </section>
+  </div>
 </main>
 <p class="rodape">Página estática (HTML/CSS/JS puro, sem dependências),
 pronta para GitHub Pages. Dados embutidos em JSON gerado das views por
@@ -659,6 +849,129 @@ $("btn-pedagio-online").addEventListener("click",
   consultarPedagioOnline);
 ["f-origem", "f-destino", "f-eixos"].forEach(id =>
   $(id).addEventListener("input", () => { PEDAGIO_ONLINE = null; }));
+
+// ---------- Aba Tabela ANTT (coeficientes ja embutidos em DADOS) ----------
+(function tabelaANTT() {
+  const vigencia = PISO_VERSAO.vigencia_inicio
+    ? PISO_VERSAO.vigencia_inicio.split("-").reverse().join("/")
+    : null;
+  if (PISO_VERSAO.resolucao) {
+    const fonte = $("antt-fonte");
+    fonte.textContent =
+      "Fonte: " + PISO_VERSAO.resolucao + ". " +
+      (PISO_VERSAO.portaria ? PISO_VERSAO.portaria + ". " : "") +
+      (vigencia ? "Vigência desde " + vigencia + " neste projeto. " : "") +
+      (PISO_VERSAO.diesel_referencia
+        ? "Diesel de referência: " +
+          fmtBRL(PISO_VERSAO.diesel_referencia) + "/litro. " : "") +
+      "Piso = distância x CCD + CC, mais 0,92 x distância de retorno x " +
+      "CCD quando o retorno vazio é obrigatório. O pedágio é repasse e " +
+      "não integra o piso. Confira a calculadora oficial da ANTT antes " +
+      "de contratar: os coeficientes mudam por portaria.";
+    if (PISO_VERSAO.fonte_url) {
+      const link = document.createElement("a");
+      link.href = PISO_VERSAO.fonte_url;
+      link.textContent = "Texto oficial no DOU";
+      fonte.append(" ", link, ".");
+    }
+  }
+
+  function renderCoeficientes() {
+    const tabela = $("filtro-tabela-antt").value || "A";
+    const linhas = PISO_COEFICIENTES
+      .filter(c => c.tabela === tabela)
+      .sort((a, b) =>
+        a.nome_tipo_carga.localeCompare(b.nome_tipo_carga, "pt-BR") ||
+        Number(a.eixos) - Number(b.eixos))
+      .map(c => `<tr><td>${c.nome_tipo_carga}</td><td>${c.eixos}</td>
+        <td>${fmtNum(c.ccd, 4)}</td><td>${fmtBRL(c.cc)}</td></tr>`)
+      .join("");
+    $("tabela-coeficientes-antt").innerHTML =
+      "<thead><tr><th>Tipo de carga oficial</th><th>Eixos</th>" +
+      "<th>CCD (R$/km)</th><th>CC (R$)</th></tr></thead><tbody>" +
+      linhas + "</tbody>";
+  }
+  $("filtro-tabela-antt").addEventListener("change", renderCoeficientes);
+  renderCoeficientes();
+
+  const nomeTipo = {};
+  PISO_COEFICIENTES.forEach(c => nomeTipo[c.tipo_carga] =
+    c.nome_tipo_carga);
+  const linhasMapa = Object.values(PARAMS)
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+    .map(p => {
+      const mapa = PISO_MAPEAMENTO[p.codigo_segmento] || {};
+      const tipo = mapa.tipo_carga
+        ? (nomeTipo[mapa.tipo_carga] || mapa.tipo_carga)
+        : "Sem piso automático";
+      return `<tr><td>${p.nome}</td><td class="esquerda">${tipo}</td>
+        <td class="esquerda">${mapa.observacao || ""}</td></tr>`;
+    }).join("");
+  $("tabela-mapeamento-antt").innerHTML =
+    "<thead><tr><th>Segmento</th>" +
+    '<th class="esquerda">Tipo de carga oficial padrão</th>' +
+    '<th class="esquerda">Observação</th></tr></thead><tbody>' +
+    linhasMapa + "</tbody>";
+})();
+
+// ---------- Abas com endereco proprio via hash ----------
+(function abas() {
+  const botoes = [...document.querySelectorAll('[role="tab"]')];
+  const paineis = {};
+  document.querySelectorAll('[role="tabpanel"]').forEach(
+    painel => paineis[painel.dataset.painel] = painel);
+  const tituloBase = document.title;
+  let atual = null;
+
+  function ativar(id, opcoes = {}) {
+    if (!paineis[id]) id = "visao-geral";
+    atual = id;
+    botoes.forEach(botao => {
+      const ativa = botao.dataset.aba === id;
+      botao.setAttribute("aria-selected", String(ativa));
+      botao.tabIndex = ativa ? 0 : -1;
+      if (ativa) {
+        document.title = botao.textContent.trim() + " - " + tituloBase;
+        if (opcoes.foco) botao.focus();
+      }
+    });
+    Object.entries(paineis).forEach(([nome, painel]) => {
+      painel.hidden = nome !== id;
+    });
+    if (opcoes.atualizarHash && location.hash !== "#" + id) {
+      history.pushState(null, "", "#" + id);
+    }
+  }
+
+  botoes.forEach((botao, indice) => {
+    botao.addEventListener("click", () =>
+      ativar(botao.dataset.aba, {atualizarHash: true}));
+    botao.addEventListener("keydown", evento => {
+      let destino = null;
+      if (evento.key === "ArrowRight")
+        destino = (indice + 1) % botoes.length;
+      else if (evento.key === "ArrowLeft")
+        destino = (indice - 1 + botoes.length) % botoes.length;
+      else if (evento.key === "Home") destino = 0;
+      else if (evento.key === "End") destino = botoes.length - 1;
+      if (destino === null) return;
+      evento.preventDefault();
+      ativar(botoes[destino].dataset.aba,
+             {foco: true, atualizarHash: true});
+    });
+  });
+
+  window.addEventListener("hashchange", () =>
+    ativar(location.hash.slice(1)));
+  window.addEventListener("popstate", () =>
+    ativar(location.hash.slice(1)));
+
+  const inicial = location.hash.slice(1);
+  ativar(inicial);
+  if (!paineis[inicial]) {
+    history.replaceState(null, "", "#" + atual);
+  }
+})();
 </script>
 </body>
 </html>

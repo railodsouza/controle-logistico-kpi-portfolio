@@ -9,6 +9,14 @@ Portfólio de **controladoria logística, governança de SLA e precificação de
 **Demonstração (dashboard + simulador):** https://railodsouza.github.io/controle-logistico-kpi-portfolio/
 (Página estática em `docs/index.html`, publicada no GitHub Pages e também funcional aberta como arquivo local.)
 
+Abas do dashboard, cada uma com endereço próprio:
+
+- [Visão geral](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#visao-geral) - KPIs do período e resumo mensal
+- [Por segmento](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#segmentos) - OTIF/OTD contra a meta e tabela dos 12 segmentos
+- [Simulador de operação](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#simulador) - origem, destino, pedágio, piso ANTT, ICMS e total
+- [Tabela ANTT](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#tabela-antt) - coeficientes vigentes, fonte, vigência e mapeamento de segmentos
+- [Metodologia](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#metodologia) - fórmulas, premissas e limites
+
 ## Segmentos cobertos
 
 Cada segmento é uma linha da tabela `logistica.segmento` (e de `SEGMENTOS` no Python) com unidade predominante, fator de cubagem, margem mínima, metas OTIF/OTD, tolerâncias de atraso e falta, alíquotas e tarifa mínima. O piso mínimo usa coeficientes oficiais versionados da ANTT e um mapeamento segmento -> tipo de carga oficial. Mudar parâmetros comerciais de um segmento é um `UPDATE`, não uma mudança de código.
@@ -49,7 +57,7 @@ Tipos de veículo parametrizáveis (`logistica.tipo_veiculo_ref`, com eixos e ca
    - Tarifa mínima do segmento e comparação com o **piso mínimo oficial da ANTT** (`python/piso_antt.py`, coeficientes versionados da Resolução ANTT nº 6.097/2026; ver abaixo).
    - Trava comercial por **margem mínima de contribuição do segmento** (ex.: 15% carga geral, 20% carga perigosa): abaixo disso o status é `BLOQUEADO`. Não é break-even - break-even seria margem de 0%.
 4. **Dashboard (`docs/`)** - HTML/CSS/JS puro, sem dependência paga
-   - `docs/index.html`: gráficos de OTIF/OTD por segmento contra a meta, resumo mensal, tabela completa de KPIs e simulador interativo de precificação com comparação ao piso mínimo oficial da ANTT por tabela, tipo de carga, eixos e retorno vazio.
+   - `docs/index.html`: dashboard em abas acessíveis com endereço próprio por hash - visão geral (KPIs do período e resumo mensal), por segmento (gráficos de OTIF/OTD contra a meta e tabela completa de KPIs dos 12 segmentos), simulador de operação (origem, destino, pedágio, piso mínimo oficial da ANTT por tabela, tipo de carga, eixos e retorno vazio, ICMS e total), tabela ANTT (coeficientes vigentes, fonte, vigência e mapeamento de segmentos) e metodologia (fórmulas, premissas e limites).
    - Dados embutidos em JSON gerado das views (`scripts/exportar_kpis_json.py`, também em `docs/dados.json`); `docs/painel-kpis.svg` é o painel resumido acima.
 
 ```mermaid
@@ -228,7 +236,7 @@ python3 -m unittest discover -s tests -v      # 62 testes do motor e do piso ANT
 
 ### Dashboard
 
-Abra `docs/index.html` no navegador ou acesse o dashboard publicado em https://railodsouza.github.io/controle-logistico-kpi-portfolio/.
+Abra `docs/index.html` no navegador ou acesse o dashboard publicado em https://railodsouza.github.io/controle-logistico-kpi-portfolio/. Cada aba tem link direto: [#visao-geral](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#visao-geral), [#segmentos](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#segmentos), [#simulador](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#simulador), [#tabela-antt](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#tabela-antt) e [#metodologia](https://railodsouza.github.io/controle-logistico-kpi-portfolio/#metodologia).
 
 ### Apps Script
 
